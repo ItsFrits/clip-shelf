@@ -137,8 +137,7 @@ describe('Library', () => {
     await waitFor(() => lib.allClips().length === 2, 15000, 'removal')
   })
 
-  // Windows does not allow renaming a folder that is being watched, so this is checked on other systems only.
-  it.skipIf(process.platform === 'win32')('keeps clips of a folder that goes offline', async () => {
+  it('keeps clips of a folder that goes offline', async () => {
     renameSync(relive, relive + '-gone')
     await waitFor(
       () => lib.folderInfos().find((f) => f.name === 'ReLive')?.online === false,
