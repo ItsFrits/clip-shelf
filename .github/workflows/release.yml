@@ -53,10 +53,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # The text of the release comes from the changelog. This stops the step when it is missing.
+          node scripts/release-notes.mjs "${GITHUB_REF_NAME}" > release-notes.md
           # Remove a half-finished release from an earlier try, the tag stays.
           gh release delete "${GITHUB_REF_NAME}" --yes || true
           gh release create "${GITHUB_REF_NAME}" \
             dist/*-setup.exe dist/*-setup.exe.blockmap dist/latest.yml \
             --title "Clip Shelf ${GITHUB_REF_NAME}" \
-            --generate-notes \
+            --notes-file release-notes.md \
             --verify-tag
