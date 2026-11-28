@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { ConfirmDialog, Toasts } from './components/Overlays'
 import { PublishDialog } from './components/PublishDialog'
 import { Library } from './components/Library'
+import { Logo } from './components/Logo'
 import { NewPresetDialog } from './components/NewPresetDialog'
 import { Player } from './components/Player'
 import { ProjectOrder } from './components/ProjectOrder'
@@ -74,6 +75,7 @@ export default function App(): React.JSX.Element {
     return (
       <div className="empty" style={{ height: '100%' }}>
         <div className="titlebar-fill" />
+        <Logo size={150} />
         <span>Loading your library…</span>
       </div>
     )

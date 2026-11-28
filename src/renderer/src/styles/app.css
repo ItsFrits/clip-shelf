@@ -123,15 +123,10 @@ svg {
   flex: none;
   width: calc(var(--sidebar-w) + var(--lib-pad) - 20px - 16px);
 }
-.brand-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
+.logo-art {
+  display: block;
+  flex: none;
+  overflow: visible;
 }
 .brand-name {
   font-family: var(--font-display);

@@ -1,7 +1,8 @@
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { BrowserWindow, app, shell } from 'electron'
 import { join } from 'path'
-import icon from '../../resources/icon.png?asset'
+import iconIco from '../../resources/icon.ico?asset'
+import iconPng from '../../resources/icon.png?asset'
 import { makeEmitter, registerIpc } from './ipc'
 import { Library } from './library'
 import { handleClipProtocol, registerClipScheme } from './protocol'
@@ -33,7 +34,8 @@ function createWindow(): BrowserWindow {
     backgroundColor: '#0E1014',
     autoHideMenuBar: true,
     title: 'Clip Shelf',
-    icon,
+    // On Windows the .ico, which has a simpler drawing for the small places like the taskbar.
+    icon: process.platform === 'win32' ? iconIco : iconPng,
     // The top bar of the app doubles as the title bar. Windows still draws the minimize, maximize and
     // close buttons (so snap layouts and keyboard shortcuts keep working), in the colours of the bar.
     ...(process.platform === 'darwin'

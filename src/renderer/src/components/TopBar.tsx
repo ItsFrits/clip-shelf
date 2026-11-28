@@ -1,8 +1,9 @@
-import { House, LayoutGrid, Play, Search, Settings, Shuffle } from 'lucide-react'
+import { House, LayoutGrid, Search, Settings, Shuffle } from 'lucide-react'
 import { useMemo } from 'react'
 import { formatChord, effectiveKeymap } from '@shared/keymap'
 import { useApp } from '../lib/store'
 import { KeyHint } from './KeyHint'
+import { Logo } from './Logo'
 import { ON_ACCENT } from '../lib/keyHintStyle'
 
 export function TopBar(): React.JSX.Element {
@@ -21,9 +22,7 @@ export function TopBar(): React.JSX.Element {
   return (
     <header className="topbar">
       <div className="brand">
-        <span className="brand-mark">
-          <Play size={18} fill="currentColor" strokeWidth={0} />
-        </span>
+        <Logo size={46} />
         <span className="brand-name">Clip Shelf</span>
       </div>
       <label className="search">
