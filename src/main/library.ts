@@ -1,7 +1,6 @@
-import chokidar, { type FSWatcher } from 'chokidar'
 import { existsSync, readdirSync, statSync } from 'fs'
 import { promises as fsp } from 'fs'
-import { basename, dirname, join } from 'path'
+import { basename, dirname, join, sep } from 'path'
 import type {
   ApiEventName,
   ApiEvents,
@@ -16,6 +15,7 @@ import type {
 import { JsonStore } from './lib/jsonStore'
 import { makeClipKey, makeIgnoreMatcher, parseDateFromName, stem } from './lib/naming'
 import { type ScannedVideo, isAudioFile, isVideoFile, scanFolder, scanOne } from './lib/scanner'
+import { type FolderWatcher, watchFolder } from './lib/watcher'
 import { JobQueue, type MediaTools, PROBE_REV, type ProbeInfo } from './media'
 import type { UserDataStore } from './userData'
 
@@ -41,7 +41,9 @@ interface IndexData {
 interface FolderRuntime {
   online: boolean
   scanning: boolean
-  watcher?: FSWatcher
+  /** A scan was asked for while one was running, so another one follows. */
+  scanAgain?: boolean
+  watcher?: FolderWatcher
 }
 
 export interface LibraryOptions {
@@ -59,6 +61,8 @@ export interface LibraryOptions {
 
 const KEY_RE = /^[0-9a-f]{16}$/
 const AUDIO_CACHE_LIMIT = 1024 * 1024 * 1024
+/** How long to wait before watching a folder again after the watcher failed. */
+const WATCH_RETRY_MS = 30_000
 
 async function isOnlineDir(path: string): Promise<boolean> {
   const check = fsp.stat(path).then((s) => s.isDirectory())
@@ -162,7 +166,7 @@ export class Library {
     if (this.deltaTimer) clearTimeout(this.deltaTimer)
     if (this.foldersTimer) clearTimeout(this.foldersTimer)
     for (const t of this.refreshTimers.values()) clearTimeout(t)
-    for (const rt of this.runtime.values()) void rt.watcher?.close()
+    for (const rt of this.runtime.values()) rt.watcher?.close()
     this.index.flush()
   }
 
@@ -399,7 +403,11 @@ export class Library {
 
   private async scan(f: FolderConfig): Promise<void> {
     const rt = this.runtime.get(f.id)
-    if (!rt || !rt.online || rt.scanning) return
+    if (!rt || !rt.online) return
+    if (rt.scanning) {
+      rt.scanAgain = true
+      return
+    }
     rt.scanning = true
     this.emitFolders()
     try {
@@ -428,28 +436,63 @@ export class Library {
     } finally {
       rt.scanning = false
       this.emitFolders()
+      const again = this.folder(f.id)
+      if (rt.scanAgain && again && !this.disposed) {
+        rt.scanAgain = false
+        void this.scan(again)
+      }
     }
   }
 
   private startWatcher(f: FolderConfig): void {
     const rt = this.runtime.get(f.id)
     if (!rt) return
-    void rt.watcher?.close()
-    const ignore = this.ignoreMatcher()
-    const watcher = chokidar.watch(f.path, {
-      ignoreInitial: true,
-      depth: f.includeSubfolders ? undefined : 0,
-      awaitWriteFinish: { stabilityThreshold: this.settleMs, pollInterval: 500 },
-      ignored: (p: string) => p !== f.path && ignore(basename(p))
-    })
-    const onFile = (p: string): void => {
-      const name = basename(p)
-      if (isVideoFile(name)) this.scheduleRefresh(f.id, p)
-      else if (f.pairAudio && isAudioFile(name)) void this.refreshForAudio(f.id, p)
+    rt.watcher?.close()
+    rt.watcher = undefined
+    try {
+      rt.watcher = watchFolder(f.path, {
+        includeSubfolders: f.includeSubfolders,
+        settleMs: this.settleMs,
+        ignore: this.ignoreMatcher(),
+        onChange: (path, exists) => this.onWatched(f.id, path, exists),
+        onLost: () => void this.scan(this.folder(f.id) ?? f),
+        onError: (err) => this.watcherFailed(rt, err)
+      })
+    } catch (err) {
+      this.watcherFailed(rt, err)
     }
-    watcher.on('add', onFile).on('change', onFile).on('unlink', onFile)
-    watcher.on('error', (err) => console.error('Watcher error:', err))
-    rt.watcher = watcher
+  }
+
+  /** Stop watching for a while. After that the next poll starts again and reads the folder. */
+  private watcherFailed(rt: FolderRuntime, err: unknown): void {
+    console.error('Watcher error:', err)
+    rt.watcher?.close()
+    const paused: FolderWatcher = { close: () => clearTimeout(timer) }
+    const timer = setTimeout(() => {
+      if (rt.watcher === paused) rt.watcher = undefined
+    }, WATCH_RETRY_MS)
+    rt.watcher = paused
+  }
+
+  private onWatched(folderId: string, path: string, exists: boolean): void {
+    const f = this.folder(folderId)
+    if (!f || this.disposed) return
+    const name = basename(path)
+    if (isVideoFile(name)) this.scheduleRefresh(f.id, path)
+    else if (isAudioFile(name)) {
+      if (f.pairAudio) void this.refreshForAudio(f.id, path)
+    } else if (!exists) void this.forgetSubfolder(f, path)
+  }
+
+  /** A subfolder that is moved or deleted does not report the files that were in it. */
+  private async forgetSubfolder(f: FolderConfig, path: string): Promise<void> {
+    const inside = path + sep
+    const gone = Object.values(this.index.get().files).filter(
+      (rec) => rec.folderId === f.id && rec.path.startsWith(inside)
+    )
+    // Make sure it is not just the whole drive that disappeared.
+    if (gone.length === 0 || !(await isOnlineDir(f.path))) return
+    this.finishChange(gone.flatMap((rec) => this.removeRecord(rec.path)))
   }
 
   private async refreshForAudio(folderId: string, audioPath: string): Promise<void> {
@@ -505,7 +548,7 @@ export class Library {
         this.startWatcher(f)
         void this.scan(f)
       } else {
-        void rt.watcher?.close()
+        rt.watcher?.close()
         rt.watcher = undefined
       }
     }
@@ -528,7 +571,7 @@ export class Library {
     if (!f) return
     const rt = this.runtime.get(id)
     if (rt) {
-      void rt.watcher?.close()
+      rt.watcher?.close()
       rt.watcher = undefined
       rt.online = false
     }
@@ -540,7 +583,7 @@ export class Library {
 
   async removeFolder(id: string): Promise<void> {
     const rt = this.runtime.get(id)
-    void rt?.watcher?.close()
+    rt?.watcher?.close()
     this.runtime.delete(id)
     const touched: string[] = []
     for (const rec of Object.values(this.index.get().files)) {
