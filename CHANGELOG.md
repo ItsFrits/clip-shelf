@@ -4,6 +4,10 @@ All notable changes to Clip Shelf. Newest first.
 
 ## Unreleased
 
+### Fixed
+- The app no longer slows to a crawl while new clips are being read, for example when you start it after a gaming session, and the window stays movable. This hurt most in libraries with thousands of clips.
+- Watching your folders for new clips is much lighter: it is ready right away after starting, and it uses far less of your processor while your recorder writes into a folder.
+
 ## 0.9.0
 
 ### Added
