@@ -1,11 +1,12 @@
 import { BrowserWindow, app, dialog, ipcMain, nativeImage, shell } from 'electron'
-import { readFileSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import icon from '../../resources/icon.png?asset'
 import { safeUrl, type PublishPlan } from '../shared/projects'
 import type { ApiEventName, ApiEvents, ProjectStatus, Snapshot } from '../shared/types'
 import { TITLE_BAR_HEIGHT, titleBarColors } from '../shared/uiPrefs'
 import { mkdirSync } from 'fs'
 import { logLine } from './log'
+import { makeReveal } from './lib/reveal'
 import type { Library } from './library'
 import type { Updater } from './updater'
 import type { UserDataStore } from './userData'
@@ -130,9 +131,14 @@ export function registerIpc(ctx: IpcContext): void {
   })
 
   handle('prepareAudio', (key) => library.prepareAudio(key))
+  const reveal = makeReveal(
+    (p) => shell.showItemInFolder(p),
+    existsSync,
+    process.platform === 'win32'
+  )
   handle('showInFolder', (key) => {
     const p = library.primaryPath(key)
-    if (p) shell.showItemInFolder(p)
+    if (p) reveal(p)
   })
   handle('trashClips', async (keys: string[]) => {
     const res = await library.trashClips(keys, (p) => shell.trashItem(p))
