@@ -35,7 +35,7 @@ import type {
   SettingsView
 } from '@shared/types'
 import { resolveMotion } from '@shared/uiPrefs'
-import { sortTags } from '@shared/userLogic'
+import { sortTags, tagCounts } from '@shared/userLogic'
 import { fmtBytes, fmtCount } from '../lib/format'
 import { toSavedFilters } from '@shared/savedFilters'
 import { presetSummary, resolvePreset } from '../lib/presets'
@@ -1135,11 +1135,8 @@ function TagsTab(): React.JSX.Element {
   const [name, setName] = useState('')
   const [mergeInto, setMergeInto] = useState('')
 
-  const counts = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const c of Object.values(clips)) for (const id of c.tags) m.set(id, (m.get(id) ?? 0) + 1)
-    return m
-  }, [clips])
+  const library = useApp((s) => s.clips)
+  const counts = useMemo(() => tagCounts(clips, (k) => library.has(k)), [clips, library])
   const byId = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags])
   const sorted = useMemo(() => {
     const q = filter.trim().toLowerCase()

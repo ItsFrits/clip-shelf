@@ -8,6 +8,7 @@ import {
   parentDir,
   sortTags,
   suggestedTags,
+  tagCounts,
   tagsFirst,
   trackLevels,
   trackProfileKey,
@@ -209,5 +210,20 @@ describe('tag sorting', () => {
     expect(next.find((t) => t.id === 'a')?.usedAt).toBe(100)
     expect(markTagsUsed(tags, [], 999)).toBe(tags)
     expect(markTagsUsed(tags, undefined, 999)).toBe(tags)
+  })
+})
+
+describe('tagCounts', () => {
+  const clips = {
+    here: { ...EMPTY_CLIP_USER, tags: ['a', 'b'] },
+    also: { ...EMPTY_CLIP_USER, tags: ['a'] },
+    deleted: { ...EMPTY_CLIP_USER, tags: ['a', 'c'] }
+  }
+
+  it('leaves out clips that are not in the library anymore', () => {
+    const counts = tagCounts(clips, (k) => k !== 'deleted')
+    expect(counts.get('a')).toBe(2)
+    expect(counts.get('b')).toBe(1)
+    expect(counts.has('c')).toBe(false)
   })
 })

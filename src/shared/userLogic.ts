@@ -188,6 +188,22 @@ export function sortTags<T extends Tag>(
   return [...tags].sort((a, b) => (key ? key(b) - key(a) : 0) || byName(a, b))
 }
 
+/**
+ * How many clips carry each tag. Only clips that are in the library count: the tags of a deleted or
+ * missing clip are kept, but the clip is not there to be found.
+ */
+export function tagCounts(
+  clips: Record<string, ClipUser>,
+  inLibrary: (key: string) => boolean
+): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const [key, u] of Object.entries(clips)) {
+    if (!inLibrary(key)) continue
+    for (const id of u.tags) counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  return counts
+}
+
 /** The tags in `first` go to the top. Both groups keep the order they had. */
 export function tagsFirst<T extends Tag>(tags: T[], first: ReadonlySet<string>): T[] {
   if (first.size === 0) return tags
