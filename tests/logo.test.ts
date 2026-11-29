@@ -9,47 +9,11 @@ import {
   logoParts,
   type LogoClip
 } from '../src/shared/logo'
+import { clipGap } from '../src/shared/logoMotion'
 
-type Point = [number, number]
-
-/** The corner centres of a clip: a rounded rectangle is everything within `radius` of this shape. */
-function core(clip: LogoClip): Point[] {
-  const { x, width, height, radius, floor, lean } = clip
-  const px = x + radius
-  const py = floor - radius
-  const angle = (lean * Math.PI) / 180
-  const corners: Point[] = [
-    [x + radius, floor - height + radius],
-    [x + width - radius, floor - height + radius],
-    [x + width - radius, floor - radius],
-    [x + radius, floor - radius]
-  ]
-  return corners.map(([cx, cy]) => [
-    px + (cx - px) * Math.cos(angle) + (cy - py) * Math.sin(angle),
-    py - (cx - px) * Math.sin(angle) + (cy - py) * Math.cos(angle)
-  ])
-}
-
-function pointToSegment(p: Point, a: Point, b: Point): number {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const t = Math.max(
-    0,
-    Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))
-  )
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-}
-
-/** The space between two clips next to each other; below zero they overlap. */
+/** The space between two clips as they stand; below zero they overlap. */
 function gap(left: LogoClip, right: LogoClip): number {
-  const [a, b] = [core(left), core(right)]
-  const distances = [
-    [a, b],
-    [b, a]
-  ].flatMap(([points, other]) =>
-    points.flatMap((p) => other.map((from, i) => pointToSegment(p, from, other[(i + 1) % 4])))
-  )
-  return Math.min(...distances) - left.radius - right.radius
+  return clipGap(left, { lean: left.lean, dx: 0 }, right, { lean: right.lean, dx: 0 })
 }
 
 describe('logo colors', () => {

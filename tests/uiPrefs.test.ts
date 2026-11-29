@@ -6,6 +6,7 @@ import {
   TITLE_BAR_SYMBOLS,
   combineDim,
   mixHex,
+  rememberedMotion,
   resolveMotion,
   settingsTabOnOpen,
   titleBarColors
@@ -74,5 +75,25 @@ describe('title bar dimming', () => {
     expect(dim.color).toBe('#0d0f15')
     expect(dim.symbolColor).not.toBe(TITLE_BAR_SYMBOLS)
     expect(titleBarColors(1).color).toBe(DIM_COLOR)
+  })
+})
+
+describe('rememberedMotion', () => {
+  it('follows the system the very first time', () => {
+    expect(rememberedMotion(null, false)).toEqual({ off: false, scale: 1 })
+    expect(rememberedMotion(null, true).off).toBe(true)
+  })
+
+  it('uses the remembered mode and speed', () => {
+    expect(rememberedMotion('{"mode":"off","speed":"normal"}', false).off).toBe(true)
+    expect(rememberedMotion('{"mode":"on","speed":"slow"}', true)).toEqual({
+      off: false,
+      scale: 1.75
+    })
+  })
+
+  it('ignores a value it cannot read', () => {
+    expect(rememberedMotion('not json', false)).toEqual({ off: false, scale: 1 })
+    expect(rememberedMotion('null', false)).toEqual({ off: false, scale: 1 })
   })
 })

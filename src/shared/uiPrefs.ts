@@ -17,6 +17,23 @@ export function resolveMotion(
 }
 
 /**
+ * The Animations settings as they were remembered for the loading screen, which shows before the
+ * settings are read. Nothing or nonsense counts as the defaults.
+ */
+export function rememberedMotion(
+  stored: string | null,
+  prefersReduced: boolean
+): { off: boolean; scale: number } {
+  let saved: { mode?: AnimationMode; speed?: AnimationSpeed } = {}
+  try {
+    saved = JSON.parse(stored ?? '{}') ?? {}
+  } catch {
+    // Keep the defaults.
+  }
+  return resolveMotion(saved.mode ?? 'system', saved.speed ?? 'normal', prefersReduced)
+}
+
+/**
  * Which Settings tab to open on. A tab that was asked for always wins. Otherwise the tab you used
  * last, unless remembering is off, then the first one.
  */
