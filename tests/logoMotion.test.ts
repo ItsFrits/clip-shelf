@@ -5,6 +5,7 @@ import {
   clipGap,
   clipTransform,
   dozePoses,
+  dropKeyframes,
   isBigScan,
   restPose,
   tippedPoses
@@ -83,5 +84,23 @@ describe('isBigScan', () => {
     expect(isBigScan({ pending: 20, total: 20 })).toBe(true)
     expect(isBigScan({ pending: 3, total: 400 })).toBe(true)
     expect(isBigScan({ pending: 0, total: 400 })).toBe(false)
+  })
+})
+
+describe('dropKeyframes', () => {
+  it('starts above and unseen, and ends in place', () => {
+    const frames = dropKeyframes(60, 0.2)
+    expect(frames[0]).toEqual({ offset: 0, transform: 'translateY(-60px)', opacity: 0 })
+    expect(frames[frames.length - 1]).toMatchObject({ offset: 1, opacity: 1 })
+    const end = frames[frames.length - 1].transform.slice('translateY('.length)
+    expect(parseFloat(end)).toBeCloseTo(0)
+  })
+
+  it('never goes below the shelf and is fully there after the fade', () => {
+    const frames = dropKeyframes(60, 0.2)
+    for (const { offset, transform, opacity } of frames) {
+      expect(parseFloat(transform.slice('translateY('.length))).toBeLessThanOrEqual(1e-9)
+      if (offset >= 0.2) expect(opacity).toBe(1)
+    }
   })
 })

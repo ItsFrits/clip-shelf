@@ -163,6 +163,26 @@ export const EASE: Record<'out' | 'fall' | 'back' | 'bounce', Easing> = {
   }
 }
 
+/**
+ * A drop with a bounce, written out as keyframes. The browser can play those by itself, so they
+ * stay smooth while the app is busy, unlike a movement that is calculated frame by frame.
+ * `fade` is the part of the time in which the clip appears.
+ */
+export function dropKeyframes(
+  distance: number,
+  fade: number,
+  steps = 30
+): { offset: number; transform: string; opacity: number }[] {
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps
+    return {
+      offset: t,
+      transform: `translateY(${(EASE.bounce(t) - 1) * distance}px)`,
+      opacity: Math.min(1, t / fade)
+    }
+  })
+}
+
 /** From this many clips in the queue the logo shows that it is busy. */
 const BIG_SCAN = 20
 

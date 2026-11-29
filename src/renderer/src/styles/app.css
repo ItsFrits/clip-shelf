@@ -208,16 +208,19 @@ svg {
 .splash-logo::before {
   content: '';
   position: absolute;
-  inset: -120px;
-  background: radial-gradient(closest-side, rgba(14, 16, 20, 0.97) 55%, rgba(14, 16, 20, 0));
+  inset: -90px;
+  background: radial-gradient(closest-side, rgba(14, 16, 20, 0.75) 35%, rgba(14, 16, 20, 0));
   opacity: 0;
   transition: opacity calc(250ms * var(--splash-scale)) ease;
 }
 .splash.over .splash-logo::before {
   opacity: 1;
 }
-.splash-logo .logo-art {
-  position: relative;
+/* One layer per part, so the browser can move the clips while the app is busy. */
+.splash-layer {
+  position: absolute;
+  inset: 0;
+  will-change: transform, opacity;
 }
 .splash.leaving .splash-logo {
   opacity: 0;
