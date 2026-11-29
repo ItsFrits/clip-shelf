@@ -12,13 +12,17 @@ function Shape({ shape }: { shape: LogoShape }): React.JSX.Element {
 /** The logo without its tile, for inside the app. Decoration: the name is written next to it. */
 export function Logo({
   size,
-  theme = 'orange'
+  theme = 'orange',
+  ref
 }: {
   size: number
   theme?: LogoTheme
+  /** For the animations, which move the parts (marked with data-part). */
+  ref?: React.Ref<SVGSVGElement>
 }): React.JSX.Element {
   return (
     <svg
+      ref={ref}
       className="logo-art"
       width={size}
       height={size}
@@ -28,7 +32,7 @@ export function Logo({
     >
       <g transform={LOGO_LIFT}>
         {logoParts(theme, 'full').map((part) => (
-          <g key={part.id} transform={part.transform}>
+          <g key={part.id} data-part={part.id} transform={part.transform}>
             {part.shapes.map((shape, i) => (
               <Shape key={i} shape={shape} />
             ))}
