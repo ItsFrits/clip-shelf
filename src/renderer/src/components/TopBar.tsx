@@ -39,7 +39,12 @@ export function TopBar(): React.JSX.Element {
       </label>
       <div className="topbar-actions">
         {view === 'projects' ? (
-          <button className="btn lg" onClick={() => setView('library')}>
+          <button
+            className="btn lg"
+            aria-label="Home"
+            data-tip="Back to the library"
+            onClick={() => setView('library')}
+          >
             <House size={18} strokeWidth={1.75} />
             <span className="lbl">Home</span>
           </button>
@@ -50,13 +55,23 @@ export function TopBar(): React.JSX.Element {
               Random clip
               <KeyHint style={ON_ACCENT}>{chord('random')}</KeyHint>
             </button>
-            <button className={'btn lg' + (projectId ? ' on' : '')} onClick={openProjects}>
+            <button
+              className={'btn lg' + (projectId ? ' on' : '')}
+              aria-label="Projects"
+              data-tip="Your projects"
+              onClick={openProjects}
+            >
               <LayoutGrid size={18} strokeWidth={1.75} />
               <span className="lbl">Projects</span>
             </button>
           </>
         )}
-        <button className="btn lg icon" aria-label="Settings" onClick={() => openSettings()}>
+        <button
+          className="btn lg icon"
+          aria-label="Settings"
+          data-tip={chord('openSettings') ? `Settings (${chord('openSettings')})` : 'Settings'}
+          onClick={() => openSettings()}
+        >
           <Settings size={18} strokeWidth={1.75} />
         </button>
       </div>
