@@ -5,7 +5,13 @@ All notable changes to Clip Shelf. Newest first.
 ## Unreleased
 
 ### Added
+- Press Delete in the player to move the open clip to the recycle bin. You are asked to confirm, and the key can be changed under Hotkeys.
 - The logo moves now. Its clips drop onto the shelf while the app starts and while a lot of new clips are being read, jump when you publish a project, and doze off when you have not touched the app for a few minutes. All of this follows the Animations settings.
+
+### Fixed
+- The count in the player ("Clip 3 of 20 in this view") and the previous and next buttons no longer include clips you deleted.
+- Deleting the last clip in the player goes to the clip before it instead of back to the library.
+- Settings, Tags no longer counts the tags of clips that are not in your library.
 
 ## 0.10.0
 
