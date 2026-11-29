@@ -5,6 +5,12 @@ import { Stars } from './Stars'
 import { TagInput } from './TagInput'
 
 export function SelectionBar(): React.JSX.Element | null {
+  const any = useApp((s) => s.selected.size > 0)
+  // The bar is made new for every selection, so no open popup or typed name stays behind.
+  return any ? <Bar /> : null
+}
+
+function Bar(): React.JSX.Element {
   const selected = useApp((s) => s.selected)
   const clips = useApp((s) => s.clips)
   const clear = useApp((s) => s.clearSelection)
@@ -32,7 +38,6 @@ export function SelectionBar(): React.JSX.Element | null {
     return () => window.removeEventListener('mousedown', onDown)
   }, [open])
 
-  if (selected.size === 0) return null
   const keys = [...selected]
   const withAudio = keys.filter((k) => clips.get(k)?.files.some((f) => f.audioPath)).length
   const editor = settings.editorName.trim() || 'editor'
@@ -106,7 +111,13 @@ export function SelectionBar(): React.JSX.Element | null {
           </button>
         ) : (
           <div className="popover-wrap">
-            <button className="btn" onClick={() => setOpen(open === 'project' ? null : 'project')}>
+            <button
+              className="btn"
+              onClick={() => {
+                setNewName('')
+                setOpen(open === 'project' ? null : 'project')
+              }}
+            >
               <FolderPlus size={16} strokeWidth={1.75} />
               Add to project
             </button>

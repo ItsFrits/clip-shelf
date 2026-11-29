@@ -126,7 +126,8 @@ export function runAction(id: string): boolean {
   }
 }
 
-function isTyping(target: EventTarget | null): boolean {
+/** Whether keys pressed on this element go into text, not into the app. */
+export function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
   if (!el) return false
   const tag = el.tagName

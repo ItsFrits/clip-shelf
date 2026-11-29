@@ -29,7 +29,7 @@ import {
 } from '@shared/userLogic'
 import { STATUS_COLOR, STATUS_LABEL } from '../lib/filter'
 import { baseName, fmtBytes, fmtDayTime, fmtDuration, fmtSeconds } from '../lib/format'
-import { registerPlayerAction } from '../lib/hotkeys'
+import { isTyping, registerPlayerAction } from '../lib/hotkeys'
 import { Mixer } from '../lib/mixer'
 import { useApp, useSettings } from '../lib/store'
 import { KeyHint } from './KeyHint'
@@ -455,8 +455,14 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
               }}
               onPause={() => setPlaying(false)}
               onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-              onEnded={() => {
-                if (settings.autoplayNext) stepPlayer(1)
+              onEnded={(e) => {
+                if (!settings.autoplayNext) return
+                // Not while a tag or note is being written, or a question is open: the clip would
+                // change under your hands. It plays again instead.
+                if (isTyping(document.activeElement) || useApp.getState().confirm) {
+                  e.currentTarget.currentTime = 0
+                  void e.currentTarget.play().catch(() => undefined)
+                } else stepPlayer(1)
               }}
               onError={() =>
                 setError('This video could not be played. Its format may not be supported.')
@@ -834,6 +840,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
               }}
             />
             <TagInput
+              resetKey={key}
               inputRef={tagRef}
               exclude={user.tags}
               placeholder={
