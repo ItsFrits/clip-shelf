@@ -2,13 +2,13 @@ import { useEffect, useRef } from 'react'
 import { ConfirmDialog, Toasts } from './components/Overlays'
 import { PublishDialog } from './components/PublishDialog'
 import { Library } from './components/Library'
-import { LoadingLogo } from './components/LoadingLogo'
 import { NewPresetDialog } from './components/NewPresetDialog'
 import { Player } from './components/Player'
 import { ProjectOrder } from './components/ProjectOrder'
 import { ProjectsPage } from './components/ProjectsPage'
 import { Settings } from './components/Settings'
 import { Sidebar } from './components/Sidebar'
+import { Splash } from './components/Splash'
 import { StatusBar } from './components/StatusBar'
 import { Tooltips } from './components/Tooltips'
 import { TopBar } from './components/TopBar'
@@ -77,44 +77,40 @@ export default function App(): React.JSX.Element {
     if (platform) document.documentElement.dataset.platform = platform
   }, [platform])
 
-  if (!ready) {
-    return (
-      <div className="empty" style={{ height: '100%' }}>
-        <div className="titlebar-fill" />
-        <LoadingLogo />
-        <span>Loading your library…</span>
-      </div>
-    )
-  }
-
+  // The loading screen stays on top for a moment after the app is there, so it keeps its place here.
   return (
-    <div className="app">
-      {view === 'player' ? (
-        <Player />
-      ) : view === 'settings' && settingsView === 'page' ? (
-        <Settings />
-      ) : (
-        <>
-          <TopBar />
-          <div className="app-body">
-            {view === 'projects' ? (
-              <ProjectsPage />
-            ) : (
-              <>
-                {!inProject && <Sidebar />}
-                {project && tab === 'order' ? <ProjectOrder project={project} /> : <Library />}
-              </>
-            )}
-          </div>
-        </>
+    <>
+      {ready && (
+        <div className="app">
+          {view === 'player' ? (
+            <Player />
+          ) : view === 'settings' && settingsView === 'page' ? (
+            <Settings />
+          ) : (
+            <>
+              <TopBar />
+              <div className="app-body">
+                {view === 'projects' ? (
+                  <ProjectsPage />
+                ) : (
+                  <>
+                    {!inProject && <Sidebar />}
+                    {project && tab === 'order' ? <ProjectOrder project={project} /> : <Library />}
+                  </>
+                )}
+              </div>
+            </>
+          )}
+          {view === 'settings' && settingsView === 'window' && <Settings modal />}
+          <StatusBar />
+          <ConfirmDialog />
+          <PublishDialog />
+          <NewPresetDialog />
+          <Toasts />
+          <Tooltips />
+        </div>
       )}
-      {view === 'settings' && settingsView === 'window' && <Settings modal />}
-      <StatusBar />
-      <ConfirmDialog />
-      <PublishDialog />
-      <NewPresetDialog />
-      <Toasts />
-      <Tooltips />
-    </div>
+      <Splash ready={ready} />
+    </>
   )
 }

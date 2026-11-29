@@ -164,6 +164,66 @@ svg {
     transform: translate(10px, -2px) scale(1.15);
   }
 }
+/* ---------- loading screen ----------
+   When the library is ready the background goes and the logo stays a moment, over the app. */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--text-2);
+}
+.splash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  transition: opacity calc(250ms * var(--splash-scale)) ease;
+}
+.splash.over {
+  pointer-events: none;
+}
+.splash.over::before {
+  opacity: 0;
+}
+.splash-text {
+  position: relative;
+  transition: opacity calc(200ms * var(--splash-scale)) ease;
+}
+.splash.over .splash-text {
+  opacity: 0;
+}
+.splash-logo {
+  position: relative;
+  line-height: 0;
+  transition:
+    opacity calc(450ms * var(--splash-scale)) ease,
+    transform calc(450ms * var(--splash-scale)) ease;
+}
+/* A soft shade, so the logo stands out against the thumbnails behind it. */
+.splash-logo::before {
+  content: '';
+  position: absolute;
+  inset: -120px;
+  background: radial-gradient(closest-side, rgba(14, 16, 20, 0.97) 55%, rgba(14, 16, 20, 0));
+  opacity: 0;
+  transition: opacity calc(250ms * var(--splash-scale)) ease;
+}
+.splash.over .splash-logo::before {
+  opacity: 1;
+}
+.splash-logo .logo-art {
+  position: relative;
+}
+.splash.leaving .splash-logo {
+  opacity: 0;
+  transform: scale(1.2);
+}
+
 /* The clip that drops off the logo. The status bar lies on top, so it disappears behind it. */
 .logo-falling {
   position: fixed;
