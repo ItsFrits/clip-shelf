@@ -52,6 +52,10 @@ export function registerIpc(ctx: IpcContext): void {
   handle('updateFolder', (id, patch) => library.updateFolder(id, patch))
   handle('removeFolder', (id) => library.removeFolder(id))
   handle('rescan', (id) => library.rescan(id))
+  handle('openFolder', async (id: string) => {
+    const folder = user.data.folders.find((f) => f.id === id)
+    return !!folder && (await shell.openPath(folder.path)) === ''
+  })
 
   handle('patchClips', (keys, patch) => user.patchClips(keys, patch))
   handle('createTag', (name) => user.createTag(name))

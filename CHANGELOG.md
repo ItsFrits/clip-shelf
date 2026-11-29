@@ -6,6 +6,7 @@ All notable changes to Clip Shelf. Newest first.
 
 ### Added
 - New tags start with a capital letter. Names with a capital of their own, like iOS or xD, stay as you type them. You can turn this off under Settings, Tags. Existing tags do not change.
+- Settings, Folders has an Open button per folder.
 - Press Delete in the player to move the open clip to the recycle bin. You are asked to confirm, and the key can be changed under Hotkeys.
 - The logo moves now. Its clips drop onto the shelf while the app starts and while a lot of new clips are being read, jump when you publish a project, and doze off when you have not touched the app for a few minutes. All of this follows the Animations settings.
 

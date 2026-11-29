@@ -2,6 +2,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronUp,
+  FolderOpen,
   FolderPlus,
   RefreshCw,
   RotateCcw,
@@ -314,6 +315,7 @@ function GeneralTab(): React.JSX.Element {
 
 function FolderCard({ f }: { f: FolderInfo }): React.JSX.Element {
   const ask = useApp((s) => s.ask)
+  const toast = useApp((s) => s.toast)
   const [name, setName] = useState(f.name)
   // Show the new name when the folder is renamed somewhere else.
   const [seenName, setSeenName] = useState(f.name)
@@ -360,6 +362,18 @@ function FolderCard({ f }: { f: FolderInfo }): React.JSX.Element {
             · {fmtCount(f.clipCount)} files · {fmtBytes(f.totalBytes)}
           </div>
         </div>
+        <button
+          className="btn small"
+          disabled={!f.online}
+          title="Open this folder on your computer"
+          onClick={async () => {
+            if (!(await window.api.openFolder(f.id)))
+              toast('That folder could not be opened.', { kind: 'error' })
+          }}
+        >
+          <FolderOpen size={14} />
+          Open
+        </button>
         <button
           className="btn small"
           disabled={!f.online}
