@@ -29,6 +29,7 @@ import {
 import type { Clip, Project } from '@shared/types'
 import { fmtDay, fmtDuration, fmtSeconds, fmtTime, plural } from '../lib/format'
 import { motionMs } from '../lib/motion'
+import { bottomBarRef } from '../lib/bottomBar'
 import { useApp, useSettings } from '../lib/store'
 import { ProjectDetails } from './ProjectDetails'
 import { ProjectRank } from './ProjectRank'
@@ -932,7 +933,7 @@ export function ProjectOrder({ project }: { project: Project }): React.JSX.Eleme
               </div>
             )}
             {picked.length > 0 && (
-              <div className="ord-pick">
+              <div className="ord-pick" ref={bottomBarRef}>
                 <span style={{ fontWeight: 600 }}>{plural(picked.length, 'clip')} selected</span>
                 <div className="ord-pick-actions">
                   <button className="btn primary small" onClick={() => placeSelected()}>

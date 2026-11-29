@@ -16,6 +16,9 @@ All notable changes to Clip Shelf. Newest first.
 - Text you typed in the tag field no longer stays there when you go to another clip. The selection bar also forgets a typed project name and an open menu.
 - "Play next clip automatically" waits while you are typing a tag or a note: the clip plays again until you are done.
 - Arrow up on the first tag suggestion goes to the last one, arrow down on the last to the first, and the list scrolls along.
+- The space between the filter chips and the clips stays when you scroll, also on the Order tab and the Projects page.
+- Messages at the bottom move above the selection bar and the bar on the Order tab, so they no longer cover buttons like Place at #. Every message has a button to close it.
+- The Projects and Home buttons at the top keep their name for screen readers in a narrow window, and they and the Settings button have a tooltip.
 
 ## 0.10.0
 

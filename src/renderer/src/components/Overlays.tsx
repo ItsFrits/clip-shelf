@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useApp, type ConfirmState } from '../lib/store'
 
@@ -84,9 +85,18 @@ export function Toasts(): React.JSX.Element {
               {t.actionLabel ?? 'Undo'}
             </button>
           )}
-          {t.sticky && (
+          {t.sticky ? (
             <button className="btn small" onClick={() => dismiss(t.id)}>
               Later
+            </button>
+          ) : (
+            <button
+              className="btn small icon ghost"
+              aria-label="Close this message"
+              data-tip="Close"
+              onClick={() => dismiss(t.id)}
+            >
+              <X size={14} />
             </button>
           )}
         </div>

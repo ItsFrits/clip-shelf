@@ -1,5 +1,6 @@
 import { Check, Download, FolderMinus, FolderPlus, Pin, Star, Tag, Trash2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { bottomBarRef } from '../lib/bottomBar'
 import { useApp, useSettings } from '../lib/store'
 import { Stars } from './Stars'
 import { TagInput } from './TagInput'
@@ -27,7 +28,11 @@ function Bar(): React.JSX.Element {
   const [newName, setNewName] = useState('')
   const settings = useSettings()
   const [open, setOpen] = useState<'tag' | 'rate' | 'project' | null>(null)
-  const wrap = useRef<HTMLDivElement>(null)
+  const wrap = useRef<HTMLDivElement | null>(null)
+  const setBar = useCallback((el: HTMLDivElement | null) => {
+    wrap.current = el
+    return bottomBarRef(el)
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -43,7 +48,7 @@ function Bar(): React.JSX.Element {
   const editor = settings.editorName.trim() || 'editor'
 
   return (
-    <div className="selbar" ref={wrap}>
+    <div className="selbar" ref={setBar}>
       <span style={{ fontWeight: 600 }}>
         {keys.length} clip{keys.length === 1 ? '' : 's'} selected
       </span>
