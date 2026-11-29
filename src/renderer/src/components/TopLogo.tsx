@@ -2,7 +2,10 @@ import { useEffect, useRef } from 'react'
 import { runLogoShow } from '../lib/logoShow'
 import { Logo } from './Logo'
 
-/** The logo at the top left. A button only for fun: the clips tip over one click at a time. */
+/**
+ * The logo at the top left. Clicking it does something, but that is a hidden surprise: it is no
+ * button on purpose, with no pointer cursor and no place in the tab order.
+ */
 export function TopLogo(): React.JSX.Element {
   const art = useRef<SVGSVGElement>(null)
   const zz = useRef<HTMLSpanElement>(null)
@@ -18,16 +21,11 @@ export function TopLogo(): React.JSX.Element {
   }, [])
 
   return (
-    <button
-      type="button"
-      className="logo-button"
-      aria-label="Clip Shelf logo"
-      onClick={() => show.current?.click()}
-    >
+    <div className="logo-spot" onClick={() => show.current?.click()}>
       <Logo size={46} ref={art} />
       <span className="logo-zz" ref={zz} aria-hidden="true">
         z z
       </span>
-    </button>
+    </div>
   )
 }

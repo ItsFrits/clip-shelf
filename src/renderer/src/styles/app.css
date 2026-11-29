@@ -128,16 +128,13 @@ svg {
   flex: none;
   overflow: visible;
 }
-.logo-button {
+.logo-spot {
   position: relative;
   flex: none;
-  padding: 0;
-  border: 0;
-  background: none;
-  border-radius: 10px;
   line-height: 0;
-  /* The logo never changes size, also not while it is pressed. */
-  --press: 1;
+  cursor: default;
+  /* The top bar drags the window; here a click has to reach the logo. */
+  -webkit-app-region: no-drag;
 }
 .logo-zz {
   position: absolute;
