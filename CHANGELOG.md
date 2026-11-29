@@ -4,6 +4,8 @@ All notable changes to Clip Shelf. Newest first.
 
 ## Unreleased
 
+## 0.10.0
+
 ### Changed
 - Clip Shelf has its own logo: clips on a shelf. You see it on the installer, the shortcuts, the window and the taskbar, at the top left of the app, on the loading screen, and while you drag a clip that has no thumbnail yet. Windows can keep showing the old icon for a while after the update.
 
