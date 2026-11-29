@@ -67,6 +67,12 @@ export const ACTIONS: ActionDef[] = [
   { id: 'toggleWatched', label: 'Mark as watched / not watched', scope: 'player', defaults: ['W'] },
   { id: 'muteMaster', label: 'Mute / unmute everything', scope: 'player', defaults: ['M'] },
   { id: 'toggleLoop', label: 'Toggle loop', scope: 'player', defaults: ['O'] },
+  {
+    id: 'deleteClip',
+    label: 'Move the open clip to recycle bin',
+    scope: 'player',
+    defaults: ['Delete']
+  },
 
   { id: 'rankLeft', label: 'Left clip is better', scope: 'rank', defaults: ['ArrowLeft'] },
   { id: 'rankRight', label: 'Right clip is better', scope: 'rank', defaults: ['ArrowRight'] },

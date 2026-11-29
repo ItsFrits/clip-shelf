@@ -5,7 +5,22 @@ All notable changes to Clip Shelf. Newest first.
 ## Unreleased
 
 ### Added
+- New tags start with a capital letter. Names with a capital of their own, like iOS or xD, stay as you type them. You can turn this off under Settings, Tags. Existing tags do not change.
+- Settings, Folders has an Open button per folder.
+- Press Delete in the player to move the open clip to the recycle bin. You are asked to confirm, and the key can be changed under Hotkeys.
 - The logo moves now. Its clips drop onto the shelf while the app starts and while a lot of new clips are being read, jump when you publish a project, and doze off when you have not touched the app for a few minutes. All of this follows the Animations settings.
+
+### Fixed
+- Show in folder scrolls to the clip. In folders with thousands of files, Explorer often selected it without scrolling to it.
+- The count in the player ("Clip 3 of 20 in this view") and the previous and next buttons no longer include clips you deleted.
+- Deleting the last clip in the player goes to the clip before it instead of back to the library.
+- Settings, Tags no longer counts the tags of clips that are not in your library.
+- Text you typed in the tag field no longer stays there when you go to another clip. The selection bar also forgets a typed project name and an open menu.
+- "Play next clip automatically" waits while you are typing a tag or a note: the clip plays again until you are done.
+- Arrow up on the first tag suggestion goes to the last one, arrow down on the last to the first, and the list scrolls along.
+- The space between the filter chips and the clips stays when you scroll, also on the Order tab and the Projects page.
+- Messages at the bottom move above the selection bar and the bar on the Order tab, so they no longer cover buttons like Place at #. Every message has a button to close it.
+- The Projects and Home buttons at the top keep their name for screen readers in a narrow window, and they and the Settings button have a tooltip.
 
 ## 0.10.0
 

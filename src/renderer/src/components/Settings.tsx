@@ -2,6 +2,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronUp,
+  FolderOpen,
   FolderPlus,
   RefreshCw,
   RotateCcw,
@@ -35,7 +36,7 @@ import type {
   SettingsView
 } from '@shared/types'
 import { resolveMotion } from '@shared/uiPrefs'
-import { sortTags } from '@shared/userLogic'
+import { sortTags, tagCounts } from '@shared/userLogic'
 import { fmtBytes, fmtCount } from '../lib/format'
 import { toSavedFilters } from '@shared/savedFilters'
 import { presetSummary, resolvePreset } from '../lib/presets'
@@ -314,6 +315,7 @@ function GeneralTab(): React.JSX.Element {
 
 function FolderCard({ f }: { f: FolderInfo }): React.JSX.Element {
   const ask = useApp((s) => s.ask)
+  const toast = useApp((s) => s.toast)
   const [name, setName] = useState(f.name)
   // Show the new name when the folder is renamed somewhere else.
   const [seenName, setSeenName] = useState(f.name)
@@ -360,6 +362,18 @@ function FolderCard({ f }: { f: FolderInfo }): React.JSX.Element {
             · {fmtCount(f.clipCount)} files · {fmtBytes(f.totalBytes)}
           </div>
         </div>
+        <button
+          className="btn small"
+          disabled={!f.online}
+          title="Open this folder on your computer"
+          onClick={async () => {
+            if (!(await window.api.openFolder(f.id)))
+              toast('That folder could not be opened.', { kind: 'error' })
+          }}
+        >
+          <FolderOpen size={14} />
+          Open
+        </button>
         <button
           className="btn small"
           disabled={!f.online}
@@ -1135,11 +1149,8 @@ function TagsTab(): React.JSX.Element {
   const [name, setName] = useState('')
   const [mergeInto, setMergeInto] = useState('')
 
-  const counts = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const c of Object.values(clips)) for (const id of c.tags) m.set(id, (m.get(id) ?? 0) + 1)
-    return m
-  }, [clips])
+  const library = useApp((s) => s.clips)
+  const counts = useMemo(() => tagCounts(clips, (k) => library.has(k)), [clips, library])
   const byId = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags])
   const sorted = useMemo(() => {
     const q = filter.trim().toLowerCase()
@@ -1276,6 +1287,16 @@ function TagsTab(): React.JSX.Element {
             label="Tags you filter on first"
             on={settings.statusTagsFirst}
             onChange={(v) => updateSettings({ statusTagsFirst: v })}
+          />
+        </Row>
+        <Row
+          title="Start new tags with a capital letter"
+          desc="Names with a capital of their own, like iOS or xD, stay as you type them. Existing tags do not change."
+        >
+          <Switch
+            label="Start new tags with a capital letter"
+            on={settings.capitalizeTags}
+            onChange={(v) => updateSettings({ capitalizeTags: v })}
           />
         </Row>
       </div>

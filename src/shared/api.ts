@@ -22,6 +22,8 @@ export interface ClipShelfApi {
   updateFolder(id: string, patch: Partial<Omit<FolderConfig, 'id'>>): Promise<void>
   removeFolder(id: string): Promise<void>
   rescan(id?: string): Promise<void>
+  /** Show an imported folder in the file manager. False when it could not be opened. */
+  openFolder(id: string): Promise<boolean>
 
   patchClips(keys: string[], patch: ClipBulkPatch): Promise<void>
   createTag(name: string): Promise<Tag>
@@ -81,6 +83,7 @@ export const INVOKE_METHODS = [
   'updateFolder',
   'removeFolder',
   'rescan',
+  'openFolder',
   'patchClips',
   'createTag',
   'renameTag',

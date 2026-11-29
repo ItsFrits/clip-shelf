@@ -1,10 +1,17 @@
 import { Check, Download, FolderMinus, FolderPlus, Pin, Star, Tag, Trash2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { bottomBarRef } from '../lib/bottomBar'
 import { useApp, useSettings } from '../lib/store'
 import { Stars } from './Stars'
 import { TagInput } from './TagInput'
 
 export function SelectionBar(): React.JSX.Element | null {
+  const any = useApp((s) => s.selected.size > 0)
+  // The bar is made new for every selection, so no open popup or typed name stays behind.
+  return any ? <Bar /> : null
+}
+
+function Bar(): React.JSX.Element {
   const selected = useApp((s) => s.selected)
   const clips = useApp((s) => s.clips)
   const clear = useApp((s) => s.clearSelection)
@@ -21,7 +28,11 @@ export function SelectionBar(): React.JSX.Element | null {
   const [newName, setNewName] = useState('')
   const settings = useSettings()
   const [open, setOpen] = useState<'tag' | 'rate' | 'project' | null>(null)
-  const wrap = useRef<HTMLDivElement>(null)
+  const wrap = useRef<HTMLDivElement | null>(null)
+  const setBar = useCallback((el: HTMLDivElement | null) => {
+    wrap.current = el
+    return bottomBarRef(el)
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -32,13 +43,12 @@ export function SelectionBar(): React.JSX.Element | null {
     return () => window.removeEventListener('mousedown', onDown)
   }, [open])
 
-  if (selected.size === 0) return null
   const keys = [...selected]
   const withAudio = keys.filter((k) => clips.get(k)?.files.some((f) => f.audioPath)).length
   const editor = settings.editorName.trim() || 'editor'
 
   return (
-    <div className="selbar" ref={wrap}>
+    <div className="selbar" ref={setBar}>
       <span style={{ fontWeight: 600 }}>
         {keys.length} clip{keys.length === 1 ? '' : 's'} selected
       </span>
@@ -106,7 +116,13 @@ export function SelectionBar(): React.JSX.Element | null {
           </button>
         ) : (
           <div className="popover-wrap">
-            <button className="btn" onClick={() => setOpen(open === 'project' ? null : 'project')}>
+            <button
+              className="btn"
+              onClick={() => {
+                setNewName('')
+                setOpen(open === 'project' ? null : 'project')
+              }}
+            >
               <FolderPlus size={16} strokeWidth={1.75} />
               Add to project
             </button>

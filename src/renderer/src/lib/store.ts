@@ -32,6 +32,7 @@ import {
   scopedFilters,
   uniqueName
 } from '@shared/presets'
+import { neighbourClip } from '@shared/playlist'
 import {
   EMPTY_CLIP_USER,
   applyPatch,
@@ -595,13 +596,8 @@ export const useApp = create<AppState>((set, get) => ({
   stepPlayer: (dir) => {
     const { playerKey, playerList, clips } = get()
     if (!playerKey) return
-    const i = playerList.indexOf(playerKey)
-    for (let j = i + dir; j >= 0 && j < playerList.length; j += dir) {
-      if (clips.has(playerList[j])) {
-        set({ playerKey: playerList[j] })
-        return
-      }
-    }
+    const next = neighbourClip(playerList, playerKey, dir, (k) => clips.has(k))
+    if (next) set({ playerKey: next })
   },
   randomClip: () => {
     const { visible, playerKey, toast } = get()

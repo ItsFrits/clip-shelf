@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { capitalizeTagName, stepOption } from '@shared/userLogic'
 import { useApp } from '../lib/store'
 import { KeyHint } from './KeyHint'
 
@@ -10,6 +11,8 @@ interface Props {
   inputRef?: React.Ref<HTMLInputElement>
   menuUp?: boolean
   autoFocus?: boolean
+  /** The typed text is thrown away when this changes, for example when another clip is shown. */
+  resetKey?: string
 }
 
 /** Type to find a tag, or create a new one. Enter adds the highlighted tag. */
@@ -19,14 +22,27 @@ export function TagInput({
   placeholder,
   inputRef,
   menuUp,
-  autoFocus
+  autoFocus,
+  resetKey
 }: Props): React.JSX.Element {
   const tags = useApp((s) => s.user.tags)
+  const capitalize = useApp((s) => s.user.settings.capitalizeTags)
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   // True once the user moved the highlight with the arrow keys. Then Enter takes that option.
   const [moved, setMoved] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  // Start empty on another clip. The input itself stays, so it keeps the focus.
+  const [seenKey, setSeenKey] = useState(resetKey)
+  if (seenKey !== resetKey) {
+    setSeenKey(resetKey)
+    setText('')
+    setActive(0)
+    setMoved(false)
+    setOpen(false)
+  }
 
   const clean = text.trim()
   const options = useMemo(() => {
@@ -46,6 +62,11 @@ export function TagInput({
   // The option Enter will pick. Typing a name that already exists picks that tag, not the first partial match.
   const exactIndex = options.findIndex((t) => t.name.toLowerCase() === clean.toLowerCase())
   const chosen = moved || exactIndex < 0 ? Math.min(active, Math.max(0, count - 1)) : exactIndex
+
+  // Keep the highlighted option in sight, the list scrolls when it is long.
+  useEffect(() => {
+    if (moved) menuRef.current?.querySelector('.opt.active')?.scrollIntoView({ block: 'nearest' })
+  }, [moved, chosen])
 
   const choose = (index: number): void => {
     const name = index < options.length ? options[index].name : clean
@@ -76,11 +97,11 @@ export function TagInput({
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {
             e.preventDefault()
-            setActive(Math.min(chosen + 1, Math.max(0, count - 1)))
+            setActive(stepOption(chosen, 1, count))
             setMoved(true)
           } else if (e.key === 'ArrowUp') {
             e.preventDefault()
-            setActive(Math.max(0, chosen - 1))
+            setActive(stepOption(chosen, -1, count))
             setMoved(true)
           } else if (e.key === 'Enter') {
             e.preventDefault()
@@ -94,7 +115,7 @@ export function TagInput({
         }}
       />
       {open && count > 0 && (
-        <div className={'menu' + (menuUp ? ' up' : '')}>
+        <div ref={menuRef} className={'menu' + (menuUp ? ' up' : '')}>
           {options.map((t, i) => (
             <button
               key={t.id}
@@ -119,7 +140,7 @@ export function TagInput({
               }}
             >
               <span>
-                Create <b>“{clean}”</b>
+                Create <b>“{capitalize ? capitalizeTagName(clean) : clean}”</b>
               </span>
               {options.length === chosen && clean !== '' && <KeyHint>Enter</KeyHint>}
             </button>

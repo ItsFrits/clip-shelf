@@ -346,6 +346,10 @@ svg {
   font-size: 13px;
   border-radius: 8px;
 }
+.btn.small.icon {
+  width: 30px;
+  padding: 0;
+}
 .btn.grab {
   cursor: grab;
 }
@@ -661,7 +665,8 @@ textarea.field {
   position: relative;
 }
 .lib-head {
-  padding: 20px var(--lib-pad) 0;
+  /* The space above the content is here, so it stays when the content scrolls. */
+  padding: 20px var(--lib-pad) 11px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -734,7 +739,8 @@ textarea.field {
 .lib-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 14px 24px 24px;
+  /* Just enough on top for the outline of a selected card. */
+  padding: 3px 24px 24px;
   position: relative;
 }
 .grid-inner {
@@ -1535,7 +1541,8 @@ textarea.field {
 .toasts {
   position: fixed;
   left: 50%;
-  bottom: 52px;
+  /* Higher when a bar is at the bottom of the page, see lib/bottomBar.ts. */
+  bottom: max(52px, var(--toast-bottom, 0px));
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -2983,7 +2990,7 @@ select option {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 16px;
-  padding: 14px 24px 18px;
+  padding: 3px 24px 18px;
 }
 .ord-col {
   position: relative;

@@ -17,7 +17,8 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { effectiveKeymap, formatChord } from '@shared/keymap'
-import type { PreparedAudio } from '@shared/types'
+import { clipAfterRemoval, presentClips } from '@shared/playlist'
+import type { Clip, PreparedAudio } from '@shared/types'
 import {
   clipStatus,
   EMPTY_CLIP_USER,
@@ -28,7 +29,7 @@ import {
 } from '@shared/userLogic'
 import { STATUS_COLOR, STATUS_LABEL } from '../lib/filter'
 import { baseName, fmtBytes, fmtDayTime, fmtDuration, fmtSeconds } from '../lib/format'
-import { registerPlayerAction } from '../lib/hotkeys'
+import { isTyping, registerPlayerAction } from '../lib/hotkeys'
 import { Mixer } from '../lib/mixer'
 import { useApp, useSettings } from '../lib/store'
 import { KeyHint } from './KeyHint'
@@ -42,10 +43,30 @@ const SPEEDS = [0.25, 0.5, 1, 1.5, 2]
 /** How close (px) the mouse has to be to the side of the video to show the previous or next clip button. */
 const NEAR_PX = 120
 
+/** The player, or a message when the open clip left the library. */
 export function Player(): React.JSX.Element {
   const key = useApp((s) => s.playerKey)
   const clip = useApp((s) => (s.playerKey ? s.clips.get(s.playerKey) : undefined))
+  const closePlayer = useApp((s) => s.closePlayer)
+
+  // The view and its audio mixer belong to one video element, so it is only mounted for a clip.
+  if (key && clip) return <PlayerView clipKey={key} clip={clip} />
+  return (
+    <div className="player">
+      <div className="titlebar-fill" />
+      <div className="empty">
+        <h2>This clip is no longer available</h2>
+        <button className="btn" onClick={closePlayer}>
+          Back to library
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): React.JSX.Element {
   const playerList = useApp((s) => s.playerList)
+  const clips = useApp((s) => s.clips)
   const user =
     useApp((s) => (s.playerKey ? s.user.clips[s.playerKey] : undefined)) ?? EMPTY_CLIP_USER
   const inProject = useApp((s) =>
@@ -101,8 +122,10 @@ export function Player(): React.JSX.Element {
   // Which side the mouse is close to, to show the previous or next clip button.
   const [near, setNear] = useState<'prev' | 'next' | null>(null)
 
-  const index = key ? playerList.indexOf(key) : -1
-  const fps = clip?.fps && clip.fps > 0 ? clip.fps : 30
+  // Clips that were deleted since the player opened do not count anymore.
+  const present = useMemo(() => presentClips(playerList, (k) => clips.has(k)), [playerList, clips])
+  const index = present.indexOf(key)
+  const fps = clip.fps && clip.fps > 0 ? clip.fps : 30
 
   // One mixer for the life of this video element.
   useEffect(() => {
@@ -246,6 +269,18 @@ export function Player(): React.JSX.Element {
     [rate, changeRate]
   )
 
+  // Move the open clip to the recycle bin and go on with the next one.
+  const remove = useCallback(async () => {
+    const before = useApp.getState()
+    const target = clipAfterRemoval(before.playerList, key, (k) => before.clips.has(k))
+    if (!(await trashKeys([key]))) return
+    const s = useApp.getState()
+    if (s.view !== 'player' || s.playerKey !== key) return
+    if (target) {
+      useApp.setState({ playerKey: target, playerList: s.playerList.filter((k) => k !== key) })
+    } else s.closePlayer()
+  }, [key, trashKeys])
+
   // Player hotkeys. The bindings themselves live in the keymap.
   useEffect(() => {
     const cleanups = [
@@ -269,7 +304,8 @@ export function Player(): React.JSX.Element {
         if (!k) return
         const cur = useApp.getState().user.clips[k]?.watched ?? false
         useApp.getState().patch([k], { set: { watched: !cur } }, 'Watched')
-      })
+      }),
+      registerPlayerAction('deleteClip', () => void remove())
     ]
     for (let n = 1; n <= 5; n++) {
       cleanups.push(
@@ -282,7 +318,7 @@ export function Player(): React.JSX.Element {
       )
     }
     return () => cleanups.forEach((c) => c())
-  }, [togglePlay, stepFrame, stepSpeed, stepPlayer, updateSettings])
+  }, [togglePlay, stepFrame, stepSpeed, stepPlayer, updateSettings, remove])
 
   // Seek bar
   const seekFromEvent = (e: React.PointerEvent<HTMLDivElement>): void => {
@@ -291,20 +327,6 @@ export function Player(): React.JSX.Element {
     const rect = e.currentTarget.getBoundingClientRect()
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
     v.currentTime = ratio * v.duration
-  }
-
-  if (!key || !clip) {
-    return (
-      <div className="player">
-        <div className="titlebar-fill" />
-        <div className="empty">
-          <h2>This clip is no longer available</h2>
-          <button className="btn" onClick={closePlayer}>
-            Back to library
-          </button>
-        </div>
-      </div>
-    )
   }
 
   const status = clipStatus(user)
@@ -364,17 +386,6 @@ export function Player(): React.JSX.Element {
     updateSettings({ trackProfiles: rest })
   }
 
-  const remove = async (): Promise<void> => {
-    const nextKey =
-      playerList[index + 1] && useApp.getState().clips.has(playerList[index + 1])
-        ? playerList[index + 1]
-        : null
-    const done = await trashKeys([key])
-    if (!done) return
-    if (nextKey) useApp.setState({ playerKey: nextKey })
-    else closePlayer()
-  }
-
   return (
     <div className="player">
       <header className="player-head">
@@ -398,7 +409,7 @@ export function Player(): React.JSX.Element {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
           <span className="muted" style={{ fontSize: 13 }}>
-            {index >= 0 ? `Clip ${index + 1} of ${playerList.length} in this view` : 'Random pick'}
+            {index >= 0 ? `Clip ${index + 1} of ${present.length} in this view` : 'Random pick'}
           </span>
           <button className="btn outline" onClick={randomClip}>
             <Shuffle size={16} strokeWidth={2} />
@@ -444,9 +455,14 @@ export function Player(): React.JSX.Element {
               }}
               onPause={() => setPlaying(false)}
               onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-              onEnded={() => {
-                if (settings.autoplayNext && !settings.loop) stepPlayer(1)
-                else if (settings.autoplayNext) stepPlayer(1)
+              onEnded={(e) => {
+                if (!settings.autoplayNext) return
+                // Not while a tag or note is being written, or a question is open: the clip would
+                // change under your hands. It plays again instead.
+                if (isTyping(document.activeElement) || useApp.getState().confirm) {
+                  e.currentTarget.currentTime = 0
+                  void e.currentTarget.play().catch(() => undefined)
+                } else stepPlayer(1)
               }}
               onError={() =>
                 setError('This video could not be played. Its format may not be supported.')
@@ -473,7 +489,7 @@ export function Player(): React.JSX.Element {
                 <ChevronLeft size={22} strokeWidth={2} />
               </button>
             )}
-            {index >= 0 && index < playerList.length - 1 && (
+            {index >= 0 && index < present.length - 1 && (
               <button
                 className="video-nav next"
                 aria-label="Next clip"
@@ -824,6 +840,7 @@ export function Player(): React.JSX.Element {
               }}
             />
             <TagInput
+              resetKey={key}
               inputRef={tagRef}
               exclude={user.tags}
               placeholder={
@@ -955,7 +972,11 @@ export function Player(): React.JSX.Element {
               <FolderOpen size={16} />
               Show in folder
             </button>
-            <button className="btn danger" onClick={() => void remove()}>
+            <button
+              className="btn danger"
+              data-tip={chord('deleteClip')}
+              onClick={() => void remove()}
+            >
               <Trash2 size={16} />
               Move to recycle bin
             </button>

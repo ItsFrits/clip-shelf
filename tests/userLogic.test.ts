@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyPatch,
+  capitalizeTagName,
   cleanSuggestions,
   clipStatus,
   EMPTY_CLIP_USER,
   markTagsUsed,
   parentDir,
   sortTags,
+  stepOption,
   suggestedTags,
+  tagCounts,
   tagsFirst,
   trackLevels,
   trackProfileKey,
@@ -209,5 +212,51 @@ describe('tag sorting', () => {
     expect(next.find((t) => t.id === 'a')?.usedAt).toBe(100)
     expect(markTagsUsed(tags, [], 999)).toBe(tags)
     expect(markTagsUsed(tags, undefined, 999)).toBe(tags)
+  })
+})
+
+describe('tagCounts', () => {
+  const clips = {
+    here: { ...EMPTY_CLIP_USER, tags: ['a', 'b'] },
+    also: { ...EMPTY_CLIP_USER, tags: ['a'] },
+    deleted: { ...EMPTY_CLIP_USER, tags: ['a', 'c'] }
+  }
+
+  it('leaves out clips that are not in the library anymore', () => {
+    const counts = tagCounts(clips, (k) => k !== 'deleted')
+    expect(counts.get('a')).toBe(2)
+    expect(counts.get('b')).toBe(1)
+    expect(counts.has('c')).toBe(false)
+  })
+})
+
+describe('capitalizeTagName', () => {
+  it('gives a new tag a capital first letter and leaves the rest', () => {
+    expect(capitalizeTagName('double tap')).toBe('Double tap')
+    expect(capitalizeTagName('own Goal')).toBe('Own Goal')
+    expect(capitalizeTagName('élan')).toBe('Élan')
+  })
+
+  it('leaves a first word that has a capital of its own', () => {
+    expect(capitalizeTagName('iOS')).toBe('iOS')
+    expect(capitalizeTagName('xD moment')).toBe('xD moment')
+  })
+
+  it('leaves a name that does not start with a letter', () => {
+    expect(capitalizeTagName('1v1')).toBe('1v1')
+    expect(capitalizeTagName('')).toBe('')
+  })
+})
+
+describe('stepOption', () => {
+  it('goes from the first option up to the last, and from the last down to the first', () => {
+    expect(stepOption(0, -1, 5)).toBe(4)
+    expect(stepOption(4, 1, 5)).toBe(0)
+  })
+
+  it('moves one place in between, and stays at 0 for an empty list', () => {
+    expect(stepOption(2, 1, 5)).toBe(3)
+    expect(stepOption(2, -1, 5)).toBe(1)
+    expect(stepOption(0, 1, 0)).toBe(0)
   })
 })

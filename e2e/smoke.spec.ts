@@ -140,7 +140,16 @@ test('order: clips get a place and one moves up', async () => {
   }
   await select(c)
   await app.page.getByRole('textbox', { name: 'Place at this number' }).fill('1')
-  // The toast of the previous step can lie over this button, the click waits until it is gone.
+  // The message of the previous step must not lie over the buttons of the pick bar.
+  const toast = app.page.locator('.toast').last()
+  await expect(toast).toBeVisible()
+  await expect
+    .poll(async () => {
+      const message = await toast.boundingBox()
+      const bar = await app.page.locator('.ord-pick').boundingBox()
+      return !!message && !!bar && message.y + message.height <= bar.y
+    })
+    .toBe(true)
   await button('Place at #').click()
   await expect.poll(orderNames).toEqual([c.name, a.name, b.name])
 
