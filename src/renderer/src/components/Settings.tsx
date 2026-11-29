@@ -1275,6 +1275,16 @@ function TagsTab(): React.JSX.Element {
             onChange={(v) => updateSettings({ statusTagsFirst: v })}
           />
         </Row>
+        <Row
+          title="Start new tags with a capital letter"
+          desc="Names with a capital of their own, like iOS or xD, stay as you type them. Existing tags do not change."
+        >
+          <Switch
+            label="Start new tags with a capital letter"
+            on={settings.capitalizeTags}
+            onChange={(v) => updateSettings({ capitalizeTags: v })}
+          />
+        </Row>
       </div>
       <div className="sec-card">
         <span className="muted">

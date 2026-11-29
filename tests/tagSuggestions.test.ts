@@ -53,3 +53,15 @@ describe('UserDataStore tag suggestions', () => {
     expect('suggests' in user.data.tags.find((t) => t.id === air.id)!).toBe(false)
   })
 })
+
+describe('UserDataStore new tags', () => {
+  it('starts a new tag with a capital letter', () => {
+    expect(user.createTag('  flip reset ').name).toBe('Flip reset')
+    expect(user.createTag('FLIP RESET').name).toBe('Flip reset')
+  })
+
+  it('keeps the name as typed when the setting is off', () => {
+    user.updateSettings({ capitalizeTags: false })
+    expect(user.createTag('musty').name).toBe('musty')
+  })
+})

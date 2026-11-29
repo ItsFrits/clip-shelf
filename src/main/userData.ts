@@ -15,6 +15,7 @@ import {
   DEFAULT_SETTINGS,
   EMPTY_CLIP_USER,
   applyPatch,
+  capitalizeTagName,
   cleanSuggestions,
   isDefaultClipUser,
   markTagsUsed
@@ -168,7 +169,8 @@ export class UserDataStore {
     const clean = name.trim()
     const existing = this.data.tags.find((t) => t.name.toLowerCase() === clean.toLowerCase())
     if (existing) return existing
-    const tag: Tag = { id: randomUUID(), name: clean }
+    const named = this.data.settings.capitalizeTags ? capitalizeTagName(clean) : clean
+    const tag: Tag = { id: randomUUID(), name: named }
     this.store.mutate((d) => d.tags.push(tag))
     return tag
   }

@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showKeyHints: true,
   tagSort: 'count',
   statusTagsFirst: false,
+  capitalizeTags: true,
   settingsView: 'window',
   rememberSettingsTab: true,
   animations: 'system',
@@ -202,6 +203,21 @@ export function tagCounts(
     for (const id of u.tags) counts.set(id, (counts.get(id) ?? 0) + 1)
   }
   return counts
+}
+
+/**
+ * A new tag name with a capital first letter. A first word that already has a capital somewhere, like
+ * "iOS" or "xD", is written that way on purpose and stays.
+ */
+export function capitalizeTagName(name: string): string {
+  const [first = ''] = name.split(/\s/, 1)
+  if (/\p{Lu}/u.test(first)) return name
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
+
+/** The option above (-1) or below (1) in a list of suggestions, going round at both ends. */
+export function stepOption(index: number, dir: 1 | -1, count: number): number {
+  return count > 0 ? (index + dir + count) % count : 0
 }
 
 /** The tags in `first` go to the top. Both groups keep the order they had. */
