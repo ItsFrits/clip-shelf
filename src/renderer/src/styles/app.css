@@ -128,6 +128,53 @@ svg {
   flex: none;
   overflow: visible;
 }
+.logo-button {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 10px;
+  line-height: 0;
+  /* The logo never changes size, also not while it is pressed. */
+  --press: 1;
+}
+.logo-zz {
+  position: absolute;
+  left: 40px;
+  top: -4px;
+  line-height: 1;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+  opacity: 0;
+  pointer-events: none;
+}
+.logo-zz.on {
+  animation: logo-zz calc(2400ms * var(--anim-scale)) ease-in-out infinite;
+}
+@keyframes logo-zz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 8px) scale(0.8);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -2px) scale(1.15);
+  }
+}
+/* The clip that drops off the logo. The status bar lies on top, so it disappears behind it. */
+.logo-falling {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 8;
+  pointer-events: none;
+}
 .brand-name {
   font-family: var(--font-display);
   font-weight: 700;
@@ -903,6 +950,9 @@ textarea.field {
 }
 
 .statusbar {
+  /* Above the clip that falls off the logo. */
+  position: relative;
+  z-index: 9;
   display: flex;
   align-items: center;
   gap: 24px;

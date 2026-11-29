@@ -43,6 +43,7 @@ import { DEFAULT_SETTINGS } from '@shared/userLogic'
 import { settingsTabOnOpen } from '@shared/uiPrefs'
 import { DEFAULT_FILTERS, type Filters, computeVisible } from './filter'
 import { plural } from './format'
+import { announcePublished } from './logoEvents'
 
 export type View = 'library' | 'player' | 'settings' | 'projects'
 export type SettingsTab =
@@ -516,6 +517,7 @@ export const useApp = create<AppState>((set, get) => ({
           : ''),
       moved ? { actionLabel: 'Open it', action: () => get().openProject(created) } : undefined
     )
+    announcePublished()
   },
   openLink: (url) => void window.api.openLink(url),
   setProjectTab: (tab) => set({ projectTab: tab, selected: new Set(), anchorKey: null }),
