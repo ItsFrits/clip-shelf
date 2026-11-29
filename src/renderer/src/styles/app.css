@@ -128,6 +128,113 @@ svg {
   flex: none;
   overflow: visible;
 }
+.logo-spot {
+  position: relative;
+  flex: none;
+  line-height: 0;
+  cursor: default;
+  /* The top bar drags the window; here a click has to reach the logo. */
+  -webkit-app-region: no-drag;
+}
+.logo-zz {
+  position: absolute;
+  left: 40px;
+  top: -4px;
+  line-height: 1;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+  opacity: 0;
+  pointer-events: none;
+}
+.logo-zz.on {
+  animation: logo-zz calc(2400ms * var(--anim-scale)) ease-in-out infinite;
+}
+@keyframes logo-zz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 8px) scale(0.8);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -2px) scale(1.15);
+  }
+}
+/* ---------- loading screen ----------
+   When the library is ready the background goes and the logo stays a moment, over the app. */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--text-2);
+}
+.splash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  transition: opacity calc(250ms * var(--splash-scale)) ease;
+}
+.splash.over {
+  pointer-events: none;
+}
+.splash.over::before {
+  opacity: 0;
+}
+.splash-text {
+  position: relative;
+  transition: opacity calc(200ms * var(--splash-scale)) ease;
+}
+.splash.over .splash-text {
+  opacity: 0;
+}
+.splash-logo {
+  position: relative;
+  line-height: 0;
+  transition:
+    opacity calc(450ms * var(--splash-scale)) ease,
+    transform calc(450ms * var(--splash-scale)) ease;
+}
+/* A soft shade, so the logo stands out against the thumbnails behind it. */
+.splash-logo::before {
+  content: '';
+  position: absolute;
+  inset: -90px;
+  background: radial-gradient(closest-side, rgba(14, 16, 20, 0.75) 35%, rgba(14, 16, 20, 0));
+  opacity: 0;
+  transition: opacity calc(250ms * var(--splash-scale)) ease;
+}
+.splash.over .splash-logo::before {
+  opacity: 1;
+}
+/* One layer per part, so the browser can move the clips while the app is busy. */
+.splash-layer {
+  position: absolute;
+  inset: 0;
+  will-change: transform, opacity;
+}
+.splash.leaving .splash-logo {
+  opacity: 0;
+  transform: scale(1.2);
+}
+
+/* The clip that drops off the logo. The status bar lies on top, so it disappears behind it. */
+.logo-falling {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 8;
+  pointer-events: none;
+}
 .brand-name {
   font-family: var(--font-display);
   font-weight: 700;
@@ -903,6 +1010,9 @@ textarea.field {
 }
 
 .statusbar {
+  /* Above the clip that falls off the logo. */
+  position: relative;
+  z-index: 9;
   display: flex;
   align-items: center;
   gap: 24px;

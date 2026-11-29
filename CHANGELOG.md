@@ -4,6 +4,9 @@ All notable changes to Clip Shelf. Newest first.
 
 ## Unreleased
 
+### Added
+- The logo moves now. Its clips drop onto the shelf while the app starts and while a lot of new clips are being read, jump when you publish a project, and doze off when you have not touched the app for a few minutes. All of this follows the Animations settings.
+
 ## 0.10.0
 
 ### Changed

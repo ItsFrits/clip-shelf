@@ -2,17 +2,18 @@ import { useEffect, useRef } from 'react'
 import { ConfirmDialog, Toasts } from './components/Overlays'
 import { PublishDialog } from './components/PublishDialog'
 import { Library } from './components/Library'
-import { Logo } from './components/Logo'
 import { NewPresetDialog } from './components/NewPresetDialog'
 import { Player } from './components/Player'
 import { ProjectOrder } from './components/ProjectOrder'
 import { ProjectsPage } from './components/ProjectsPage'
 import { Settings } from './components/Settings'
 import { Sidebar } from './components/Sidebar'
+import { Splash } from './components/Splash'
 import { StatusBar } from './components/StatusBar'
 import { Tooltips } from './components/Tooltips'
 import { TopBar } from './components/TopBar'
 import { useHotkeys } from './lib/hotkeys'
+import { storeMotion } from './lib/motion'
 import { DIALOG_DIM, MODAL_DIM, combineDim, resolveMotion } from '@shared/uiPrefs'
 import { useApp, useSettings } from './lib/store'
 
@@ -41,6 +42,11 @@ export default function App(): React.JSX.Element {
     query.addEventListener('change', apply)
     return () => query.removeEventListener('change', apply)
   }, [animations, animationSpeed])
+
+  // Only once the settings are read, so the defaults never overwrite what was remembered.
+  useEffect(() => {
+    if (ready) storeMotion(animations, animationSpeed)
+  }, [ready, animations, animationSpeed])
 
   // The window buttons of the system sit on top of the page, so they are darkened by hand to
   // match the dark layer behind the settings window and dialogs.
@@ -71,44 +77,40 @@ export default function App(): React.JSX.Element {
     if (platform) document.documentElement.dataset.platform = platform
   }, [platform])
 
-  if (!ready) {
-    return (
-      <div className="empty" style={{ height: '100%' }}>
-        <div className="titlebar-fill" />
-        <Logo size={150} />
-        <span>Loading your library…</span>
-      </div>
-    )
-  }
-
+  // The loading screen stays on top for a moment after the app is there, so it keeps its place here.
   return (
-    <div className="app">
-      {view === 'player' ? (
-        <Player />
-      ) : view === 'settings' && settingsView === 'page' ? (
-        <Settings />
-      ) : (
-        <>
-          <TopBar />
-          <div className="app-body">
-            {view === 'projects' ? (
-              <ProjectsPage />
-            ) : (
-              <>
-                {!inProject && <Sidebar />}
-                {project && tab === 'order' ? <ProjectOrder project={project} /> : <Library />}
-              </>
-            )}
-          </div>
-        </>
+    <>
+      {ready && (
+        <div className="app">
+          {view === 'player' ? (
+            <Player />
+          ) : view === 'settings' && settingsView === 'page' ? (
+            <Settings />
+          ) : (
+            <>
+              <TopBar />
+              <div className="app-body">
+                {view === 'projects' ? (
+                  <ProjectsPage />
+                ) : (
+                  <>
+                    {!inProject && <Sidebar />}
+                    {project && tab === 'order' ? <ProjectOrder project={project} /> : <Library />}
+                  </>
+                )}
+              </div>
+            </>
+          )}
+          {view === 'settings' && settingsView === 'window' && <Settings modal />}
+          <StatusBar />
+          <ConfirmDialog />
+          <PublishDialog />
+          <NewPresetDialog />
+          <Toasts />
+          <Tooltips />
+        </div>
       )}
-      {view === 'settings' && settingsView === 'window' && <Settings modal />}
-      <StatusBar />
-      <ConfirmDialog />
-      <PublishDialog />
-      <NewPresetDialog />
-      <Toasts />
-      <Tooltips />
-    </div>
+      <Splash ready={ready} />
+    </>
   )
 }

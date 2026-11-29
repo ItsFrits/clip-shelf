@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { formatChord, effectiveKeymap } from '@shared/keymap'
 import { useApp } from '../lib/store'
 import { KeyHint } from './KeyHint'
-import { Logo } from './Logo'
+import { TopLogo } from './TopLogo'
 import { ON_ACCENT } from '../lib/keyHintStyle'
 
 export function TopBar(): React.JSX.Element {
@@ -22,7 +22,7 @@ export function TopBar(): React.JSX.Element {
   return (
     <header className="topbar">
       <div className="brand">
-        <Logo size={46} />
+        <TopLogo />
         <span className="brand-name">Clip Shelf</span>
       </div>
       <label className="search">
