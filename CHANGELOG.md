@@ -4,6 +4,8 @@ All notable changes to Clip Shelf. Newest first.
 
 ## Unreleased
 
+## 0.11.0
+
 ### Added
 - New tags start with a capital letter. Names with a capital of their own, like iOS or xD, stay as you type them. You can turn this off under Settings, Tags. Existing tags do not change.
 - Settings, Folders has an Open button per folder.
