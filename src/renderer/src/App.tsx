@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { ConfirmDialog, Toasts } from './components/Overlays'
 import { PublishDialog } from './components/PublishDialog'
 import { Library } from './components/Library'
-import { Logo } from './components/Logo'
+import { LoadingLogo } from './components/LoadingLogo'
 import { NewPresetDialog } from './components/NewPresetDialog'
 import { Player } from './components/Player'
 import { ProjectOrder } from './components/ProjectOrder'
@@ -13,6 +13,7 @@ import { StatusBar } from './components/StatusBar'
 import { Tooltips } from './components/Tooltips'
 import { TopBar } from './components/TopBar'
 import { useHotkeys } from './lib/hotkeys'
+import { storeMotion } from './lib/motion'
 import { DIALOG_DIM, MODAL_DIM, combineDim, resolveMotion } from '@shared/uiPrefs'
 import { useApp, useSettings } from './lib/store'
 
@@ -41,6 +42,11 @@ export default function App(): React.JSX.Element {
     query.addEventListener('change', apply)
     return () => query.removeEventListener('change', apply)
   }, [animations, animationSpeed])
+
+  // Only once the settings are read, so the defaults never overwrite what was remembered.
+  useEffect(() => {
+    if (ready) storeMotion(animations, animationSpeed)
+  }, [ready, animations, animationSpeed])
 
   // The window buttons of the system sit on top of the page, so they are darkened by hand to
   // match the dark layer behind the settings window and dialogs.
@@ -75,7 +81,7 @@ export default function App(): React.JSX.Element {
     return (
       <div className="empty" style={{ height: '100%' }}>
         <div className="titlebar-fill" />
-        <Logo size={150} />
+        <LoadingLogo />
         <span>Loading your library…</span>
       </div>
     )
