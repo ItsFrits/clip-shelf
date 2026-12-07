@@ -4,6 +4,9 @@ All notable changes to Clip Shelf. Newest first.
 
 ## Unreleased
 
+### Added
+- Clip Shelf runs on Linux. Every release has an AppImage next to the Windows installer, and it updates itself like the Windows app does. On Linux the app says "trash" instead of "recycle bin".
+
 ## 0.11.0
 
 ### Added
