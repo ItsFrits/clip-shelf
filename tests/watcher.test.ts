@@ -144,22 +144,19 @@ describe('Library watching', () => {
     await lib.idle()
   }
 
-  // Elsewhere the system has no single watch for a whole tree.
-  it.runIf(process.platform === 'win32' || process.platform === 'darwin')(
-    'uses one system watch for a folder, however many files it has',
-    async () => {
-      for (const dir of ['one', 'two']) {
-        mkdirSync(join(clips, dir))
-        for (let i = 0; i < 25; i++) writeFileSync(join(clips, dir, `${i}.mp4`), 'x')
-      }
-      const watches = (): number =>
-        process.getActiveResourcesInfo().filter((r) => r === 'FSEventWrap').length
-      const before = watches()
-      await start()
-      await sleep(1000)
-      expect(watches() - before).toBe(1)
+  it('never uses a system watch per file', async () => {
+    for (const dir of ['one', 'two']) {
+      mkdirSync(join(clips, dir))
+      for (let i = 0; i < 25; i++) writeFileSync(join(clips, dir, `${i}.mp4`), 'x')
     }
-  )
+    const watches = (): number =>
+      process.getActiveResourcesInfo().filter((r) => r === 'FSEventWrap').length
+    const before = watches()
+    await start()
+    await sleep(1000)
+    // One for the whole tree. Linux has no such watch, there it is one for each of the three folders.
+    expect(watches() - before).toBe(process.platform === 'linux' ? 3 : 1)
+  })
 
   // Writing without a pause gives the system more changes than it can hold, so some are dropped.
   it('finds every file of a big pile that arrives at once', async () => {
