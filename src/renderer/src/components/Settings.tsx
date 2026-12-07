@@ -18,6 +18,7 @@ import {
   findConflict,
   formatChord
 } from '@shared/keymap'
+import { platformText } from '@shared/platform'
 import {
   defaultPresets,
   presetForKey,
@@ -590,6 +591,7 @@ function HotkeysTab(): React.JSX.Element {
   const settings = useSettings()
   const update = useApp((s) => s.updateSettings)
   const setCapturing = useApp((s) => s.setCapturing)
+  const platform = useApp((s) => s.appInfo.platform)
   const map = effectiveKeymap(settings.keymap)
   const [capturing, setCapture] = useState<string | null>(null)
   const [error, setError] = useState<{ id: string; text: string } | null>(null)
@@ -612,7 +614,7 @@ function HotkeysTab(): React.JSX.Element {
         const other = ACTIONS.find((a) => a.id === clash)
         setError({
           id: capturing,
-          text: `${formatChord(chord)} is already used for “${other?.label}”. Pick another key.`
+          text: `${formatChord(chord)} is already used for “${platformText(other?.label ?? '', platform)}”. Pick another key.`
         })
         return
       }
@@ -646,10 +648,11 @@ function HotkeysTab(): React.JSX.Element {
   const renderAction = (a: ActionDef): React.JSX.Element => {
     const isCapturing = capturing === a.id
     const custom = settings.keymap[a.id] !== undefined
+    const label = platformText(a.label, platform)
     return (
       <div key={a.id} className="hotkey-row">
         <div className="name">
-          {a.label}
+          {label}
           {error?.id === a.id && <div className="err">{error.text}</div>}
         </div>
         <span className={'chord' + (isCapturing ? ' capturing' : '')}>
@@ -670,7 +673,7 @@ function HotkeysTab(): React.JSX.Element {
           className="btn small ghost"
           disabled={!custom}
           onClick={() => reset(a.id)}
-          aria-label={`Reset ${a.label}`}
+          aria-label={`Reset ${label}`}
         >
           <RotateCcw size={14} />
         </button>
@@ -714,6 +717,7 @@ function PresetsTab(): React.JSX.Element {
   const tags = useApp((s) => s.user.tags)
   const folders = useApp((s) => s.user.folders)
   const toast = useApp((s) => s.toast)
+  const platform = useApp((s) => s.appInfo.platform)
   const presets = settings.presets ?? []
   const [capturing, setCapture] = useState<string | null>(null)
   const [error, setError] = useState<{ id: string; text: string } | null>(null)
@@ -753,7 +757,7 @@ function PresetsTab(): React.JSX.Element {
       if (action) {
         setError({
           id: capturing,
-          text: `${formatChord(chord)} is already used for “${action.label}”. Pick another key.`
+          text: `${formatChord(chord)} is already used for “${platformText(action.label, platform)}”. Pick another key.`
         })
         return
       }
@@ -1071,7 +1075,10 @@ function BackupTab(): React.JSX.Element {
       <div className="sec-card">
         <Row
           title="Your tags, notes and ratings"
-          desc="Everything you typed lives in one small file. Save a copy now and then, especially before reinstalling Windows."
+          desc={platformText(
+            'Everything you typed lives in one small file. Save a copy now and then, especially before reinstalling Windows.',
+            appInfo.platform
+          )}
         >
           <div style={{ display: 'flex', gap: 8 }}>
             <button
