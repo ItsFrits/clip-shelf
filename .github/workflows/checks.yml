@@ -1,0 +1,54 @@
+name: Checks
+
+# Lint, types, tests and the E2E smoke test on every pull request, on both systems the app is
+# released for. Releases are built by release.yml.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request replaces the run that is still busy.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: E2E smoke test
+        if: runner.os == 'Windows'
+        run: npm run e2e
+
+      # The Linux machine has no screen, and by default does not allow the sandbox Electron uses.
+      - name: E2E smoke test
+        if: runner.os == 'Linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run --auto-servernum npm run e2e
+
+      # A screenshot and a trace of the step that failed. They only show the made up test library.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-${{ runner.os }}
+          path: test-results
+          if-no-files-found: ignore
