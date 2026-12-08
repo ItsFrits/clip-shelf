@@ -159,6 +159,14 @@ describe('Library', () => {
   it('trashes all copies and the paired audio', async () => {
     const trashed: string[] = []
     const c = clipByName(RELIVE_NAME)!
+    // Files that may not be changed are left alone, as in the test copy.
+    const refused = await lib.trashClips(
+      [c.key],
+      async (p) => void trashed.push(p),
+      () => false
+    )
+    expect(refused).toEqual({ trashed: 0, failed: [], refused: [c.files[0].path] })
+    expect(trashed).toEqual([])
     const res = await lib.trashClips([c.key], async (p) => {
       trashed.push(p)
       rmSync(p)

@@ -738,9 +738,16 @@ export class Library {
 
   // ---------------------------------------------------------------- deleting
 
-  /** Move every copy of the clips (and their separate audio files) to the recycle bin or trash. */
-  async trashClips(keys: string[], trash: (path: string) => Promise<void>): Promise<TrashResult> {
-    const result: TrashResult = { trashed: 0, failed: [] }
+  /**
+   * Move every copy of the clips (and their separate audio files) to the recycle bin or trash.
+   * Files that mayChange says no to are left where they are.
+   */
+  async trashClips(
+    keys: string[],
+    trash: (path: string) => Promise<void>,
+    mayChange: (path: string) => boolean = () => true
+  ): Promise<TrashResult> {
+    const result: TrashResult = { trashed: 0, failed: [], refused: [] }
     const touched: string[] = []
     for (const key of keys) {
       const clip = this.clips.get(key)
@@ -752,10 +759,17 @@ export class Library {
           result.failed.push(file.path)
           continue
         }
+        if (!mayChange(file.path)) {
+          allGone = false
+          result.refused.push(file.path)
+          continue
+        }
         try {
           await trash(file.path)
-          if (file.audioPath && existsSync(file.audioPath))
-            await trash(file.audioPath).catch(() => undefined)
+          if (file.audioPath && existsSync(file.audioPath)) {
+            if (mayChange(file.audioPath)) await trash(file.audioPath).catch(() => undefined)
+            else result.refused.push(file.audioPath)
+          }
           touched.push(...this.removeRecord(file.path))
         } catch {
           allGone = false

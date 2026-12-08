@@ -242,6 +242,18 @@ svg {
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
+/* Only in the test copy (npm run dev:test). */
+.test-badge {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
 .search {
   display: flex;
   align-items: center;
