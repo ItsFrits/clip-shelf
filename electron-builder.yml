@@ -3,19 +3,11 @@ productName: Clip Shelf
 directories:
   buildResources: build
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!tests/**'
-  - '!e2e/**'
-  - '!test-results/**'
-  - '!{playwright.config.ts,tsconfig.e2e.json}'
-  - '!scripts/**'
-  - '!COMMANDS.md'
-  - '!.github/**'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  # A list of what the app needs, so nothing else that happens to be in the folder of the computer
+  # that builds it comes along. package.json and the packages it depends on are added by themselves.
+  - out/**
+  - resources/**
+  - LICENSE
 # ffmpeg and ffprobe are programs, so they cannot run from inside the app.asar archive.
 asarUnpack:
   - resources/**
