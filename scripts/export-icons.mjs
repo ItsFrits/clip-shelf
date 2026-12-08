@@ -98,7 +98,7 @@ async function launchBrowser() {
   return chromium.launch({ headless: true })
 }
 
-const { logoIconSvg } = await loadLogo()
+const { TEST_TILE, logoIconSvg } = await loadLogo()
 const browser = await launchBrowser()
 const page = await browser.newPage({
   viewport: { width: 1024, height: 1024 },
@@ -106,18 +106,19 @@ const page = await browser.newPage({
 })
 const drawn = new Map()
 
-async function png(size) {
-  if (!drawn.has(size)) {
+async function png(size, tile) {
+  const id = `${size} ${tile ?? ''}`
+  if (!drawn.has(id)) {
     await page.setContent(
-      `<style>html,body{margin:0;background:transparent}svg{display:block}</style>${logoIconSvg(THEME, size)}`
+      `<style>html,body{margin:0;background:transparent}svg{display:block}</style>${logoIconSvg(THEME, size, tile)}`
     )
     const shot = await page.screenshot({
       omitBackground: true,
       clip: { x: 0, y: 0, width: size, height: size }
     })
-    drawn.set(size, imageOnly(shot))
+    drawn.set(id, imageOnly(shot))
   }
-  return drawn.get(size)
+  return drawn.get(id)
 }
 
 const write = (file, data) => {
@@ -138,6 +139,11 @@ try {
   write('build/icon.png', await png(1024))
   write('resources/icon.png', await png(512))
   write('build/icon.icns', icns(icnsEntries))
+
+  // For the test copy only. The build folder does not go into the installed app.
+  const testImages = []
+  for (const size of ICO_SIZES) testImages.push({ size, png: await png(size, TEST_TILE) })
+  write('build/icon-test.ico', ico(testImages))
 } finally {
   await browser.close()
 }

@@ -32,6 +32,8 @@ let library: Library | null = null
 let user: UserDataStore | null = null
 
 const MIN_SIZE = { width: 1100, height: 700 }
+/** The test copy has a red icon. It only runs from the source, so the file is read from there. */
+const testIcon = (): string => join(app.getAppPath(), 'build', 'icon-test.ico')
 
 function createWindow(): BrowserWindow {
   const stateFile = join(app.getPath('userData'), 'window-state.json')
@@ -47,7 +49,7 @@ function createWindow(): BrowserWindow {
     autoHideMenuBar: true,
     title: TITLE,
     // On Windows the .ico, which has a simpler drawing for the small places like the taskbar.
-    icon: process.platform === 'win32' ? iconIco : iconPng,
+    icon: process.platform === 'win32' ? (testRoot ? testIcon() : iconIco) : iconPng,
     // The top bar of the app doubles as the title bar. Windows still draws the minimize, maximize and
     // close buttons (so snap layouts and keyboard shortcuts keep working), in the colours of the bar.
     ...(process.platform === 'darwin'
@@ -100,6 +102,8 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(async () => {
     electronApp.setAppUserModelId('com.itsfrits.clipshelf')
+    // A taskbar button of its own, so the test copy never shares one with npm run dev.
+    if (testRoot) app.setAppUserModelId('com.itsfrits.clipshelf.test')
     app.on('browser-window-created', (_, w) => optimizer.watchWindowShortcuts(w))
 
     const dataDir = app.getPath('userData')

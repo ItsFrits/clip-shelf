@@ -17,6 +17,8 @@ export type LogoTheme = 'orange' | 'blue' | 'green' | 'purple' | 'red'
 export const LOGO_THEMES: LogoTheme[] = ['orange', 'blue', 'green', 'purple', 'red']
 
 const TILE = '#151821'
+/** The test copy of the app (npm run dev:test) has this tile, to tell its taskbar button apart. */
+export const TEST_TILE = '#d92d3a'
 const SHELF = '#eceef3'
 
 /** The plain clips (left, first leaning, second leaning) per theme color, so no color shows twice. */
@@ -229,7 +231,7 @@ function shapeSvg(shape: LogoShape): string {
 }
 
 /** The icon at a size in pixels, on its dark tile. The size decides how detailed it is. */
-export function logoIconSvg(theme: LogoTheme, pixels: number): string {
+export function logoIconSvg(theme: LogoTheme, pixels: number, tile = TILE): string {
   const detail = logoDetail(pixels)
   const scale = detail === 'simple' ? 0.875 : 0.86
   const lift = detail === 'simple' ? '' : ` ${LOGO_LIFT}`
@@ -241,7 +243,7 @@ export function logoIconSvg(theme: LogoTheme, pixels: number): string {
     .join('')
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${pixels}" height="${pixels}" viewBox="0 0 256 256">` +
-    `<rect width="256" height="256" rx="54" fill="${logoPalette(theme).tile}"/>` +
+    `<rect width="256" height="256" rx="54" fill="${tile}"/>` +
     `<g transform="translate(128 128) scale(${scale}) translate(-128 -128)${lift}">${art}</g></svg>`
   )
 }
