@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { rmSync } from 'fs'
+import { existsSync, rmSync } from 'fs'
+import { join } from 'path'
 import { TestApp } from './app'
 import { type Fixture, type FixtureClip, makeFixture, TRACK_NAMES } from './library'
 
@@ -261,4 +262,25 @@ test('restart: tag, rating, project and order are still there', async () => {
   await expect(card(a).locator('.rating-mini')).toHaveText('3')
   await openProjectOrder()
   await expect.poll(orderNames).toEqual([b.name, c.name, a.name])
+})
+
+// Last, and only on GitHub: it moves a clip to the real recycle bin or trash of the computer.
+test('delete: the clip leaves the library, the folder and its project', async () => {
+  test.skip(!process.env.CI, 'Would put a file in your recycle bin')
+  const [a, b, c] = fixture.clips
+  const file = join(fixture.root, 'clips', `${b.name}.mp4`)
+  await app.page.reload()
+
+  await card(b).hover()
+  await card(b).getByRole('button', { name: 'Select clip' }).click()
+  await app.page.keyboard.press('Delete')
+  const confirm = app.page.getByRole('dialog')
+  await expect(confirm).toContainText(/recycle bin|trash/)
+  await app.page.keyboard.press('Enter')
+
+  await expect(card(b)).toHaveCount(0)
+  await expect(app.page.locator('.card')).toHaveCount(fixture.clips.length - 1)
+  expect(existsSync(file)).toBe(false)
+  await openProjectOrder()
+  await expect.poll(orderNames).toEqual([c.name, a.name])
 })
