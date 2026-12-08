@@ -15,6 +15,7 @@ export function TopBar(): React.JSX.Element {
   const setView = useApp((s) => s.setView)
   const view = useApp((s) => s.view)
   const projectId = useApp((s) => s.projectId)
+  const testCopy = useApp((s) => s.appInfo.testCopy)
   const overrides = useApp((s) => s.user.settings.keymap)
   const keymap = useMemo(() => effectiveKeymap(overrides), [overrides])
   const chord = (id: string): string => formatChord(keymap[id]?.[0] ?? '').replace('Ctrl+', 'Ctrl ')
@@ -24,6 +25,7 @@ export function TopBar(): React.JSX.Element {
       <div className="brand">
         <TopLogo />
         <span className="brand-name">Clip Shelf</span>
+        {testCopy && <span className="test-badge">TEST</span>}
       </div>
       <label className="search">
         <Search size={18} strokeWidth={1.75} />

@@ -238,7 +238,7 @@ export interface Snapshot {
   folders: FolderInfo[]
   clips: Clip[]
   user: UserData
-  app: { version: string; platform: string; packaged: boolean }
+  app: { version: string; platform: string; packaged: boolean; testCopy: boolean }
   /** Latest update status, in case an update event came in before the window was listening. */
   update: UpdateStatus
 }
@@ -273,6 +273,8 @@ export interface PreparedAudio {
 export interface TrashResult {
   trashed: number
   failed: string[]
+  /** Files left alone because the test copy only deletes inside its own folder. */
+  refused: string[]
 }
 
 export interface UpdateStatus {

@@ -23,7 +23,7 @@ function expectImageOnly(png: Buffer): void {
 }
 
 describe('icon files', () => {
-  for (const file of ['build/icon.ico', 'resources/icon.ico']) {
+  for (const file of ['build/icon.ico', 'resources/icon.ico', 'build/icon-test.ico']) {
     it(`${file} has every size Windows asks for`, () => {
       const ico = read(file)
       const sizes = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => {

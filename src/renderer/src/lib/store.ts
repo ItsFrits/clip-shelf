@@ -215,7 +215,7 @@ export const useApp = create<AppState>((set, get) => ({
   clips: new Map(),
   user: emptyUser(),
   tagById: new Map(),
-  appInfo: { version: '', platform: '', packaged: false },
+  appInfo: { version: '', platform: '', packaged: false, testCopy: false },
   jobs: { pending: 0, total: 0 },
   update: { state: 'idle' },
 
@@ -761,6 +761,14 @@ export const useApp = create<AppState>((set, get) => ({
     })
     if (!ok) return false
     const res = await window.api.trashClips(keys)
+    // Only the test copy refuses files: those outside its own folder.
+    const refused = res.refused.length
+    if (refused > 0) {
+      toast(
+        `Test copy: left ${refused} file${refused === 1 ? '' : 's'} outside the test folder alone.`,
+        { kind: 'error' }
+      )
+    }
     if (res.failed.length > 0) {
       toast(
         `${res.failed.length} file${res.failed.length === 1 ? '' : 's'} could not be moved (is the drive offline?).`,
@@ -768,7 +776,7 @@ export const useApp = create<AppState>((set, get) => ({
           kind: 'error'
         }
       )
-    } else {
+    } else if (res.trashed > 0 || refused === 0) {
       toast(words(`Moved ${res.trashed} clip${res.trashed === 1 ? '' : 's'} to the recycle bin.`))
     }
     set((s) => ({ selected: new Set([...s.selected].filter((k) => !keys.includes(k))) }))

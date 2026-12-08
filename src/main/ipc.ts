@@ -7,6 +7,7 @@ import { TITLE_BAR_HEIGHT, titleBarColors } from '../shared/uiPrefs'
 import { mkdirSync } from 'fs'
 import { logLine } from './log'
 import { makeReveal } from './lib/reveal'
+import { mayChangeFile } from './lib/testFolder'
 import type { Library } from './library'
 import type { Updater } from './updater'
 import type { UserDataStore } from './userData'
@@ -17,6 +18,8 @@ interface IpcContext {
   updater: Updater
   getWindow: () => BrowserWindow | null
   logDir: string
+  /** The folder of the test copy, or null in the normal app. */
+  testRoot: string | null
 }
 
 /** Send an event to the window. */
@@ -28,7 +31,7 @@ export function makeEmitter(getWindow: () => BrowserWindow | null) {
 }
 
 export function registerIpc(ctx: IpcContext): void {
-  const { library, user, updater, getWindow, logDir } = ctx
+  const { library, user, updater, getWindow, logDir, testRoot } = ctx
   const emit = makeEmitter(getWindow)
   // The handlers name their own argument types, so the arguments are passed on as they come in.
   const handle = (name: string, fn: (...args: never[]) => unknown): void => {
@@ -39,7 +42,12 @@ export function registerIpc(ctx: IpcContext): void {
     folders: library.folderInfos(),
     clips: library.allClips(),
     user: user.data,
-    app: { version: app.getVersion(), platform: process.platform, packaged: app.isPackaged },
+    app: {
+      version: app.getVersion(),
+      platform: process.platform,
+      packaged: app.isPackaged,
+      testCopy: testRoot !== null
+    },
     update: updater.current
   }))
 
@@ -141,7 +149,11 @@ export function registerIpc(ctx: IpcContext): void {
     if (p) reveal(p)
   })
   handle('trashClips', async (keys: string[]) => {
-    const res = await library.trashClips(keys, (p) => shell.trashItem(p))
+    const res = await library.trashClips(
+      keys,
+      (p) => shell.trashItem(p),
+      (p) => mayChangeFile(testRoot, p)
+    )
     // A clip that is really gone (not just on an offline drive) also leaves its projects.
     const gone = keys.filter((k) => !library.getClip(k))
     if (gone.length > 0 && user.removeClipsFromProjects(gone)) emit('user:replaced', user.data)

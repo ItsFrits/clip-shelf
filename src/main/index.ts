@@ -1,9 +1,11 @@
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { BrowserWindow, app, shell } from 'electron'
+import { mkdirSync } from 'fs'
 import { join } from 'path'
 import iconIco from '../../resources/icon.ico?asset'
 import iconPng from '../../resources/icon.png?asset'
 import { makeEmitter, registerIpc } from './ipc'
+import { testRootFromEnv } from './lib/testFolder'
 import { Library } from './library'
 import { handleClipProtocol, registerClipScheme } from './protocol'
 import { TITLE_BAR_HEIGHT, titleBarColors } from '../shared/uiPrefs'
@@ -15,11 +17,23 @@ import { UserDataStore } from './userData'
 
 registerClipScheme()
 
+// The test copy (npm run dev:test) has data of its own. This comes before the single instance lock,
+// which belongs to the data folder, so the test copy can run next to the installed app.
+const testRoot = testRootFromEnv(process.env, app.isPackaged)
+if (testRoot) {
+  const testData = join(testRoot, 'data')
+  mkdirSync(testData, { recursive: true })
+  app.setPath('userData', testData)
+}
+const TITLE = testRoot ? 'Clip Shelf TEST' : 'Clip Shelf'
+
 let mainWindow: BrowserWindow | null = null
 let library: Library | null = null
 let user: UserDataStore | null = null
 
 const MIN_SIZE = { width: 1100, height: 700 }
+/** The test copy has a red icon. It only runs from the source, so the file is read from there. */
+const testIcon = (): string => join(app.getAppPath(), 'build', 'icon-test.ico')
 
 function createWindow(): BrowserWindow {
   const stateFile = join(app.getPath('userData'), 'window-state.json')
@@ -33,9 +47,9 @@ function createWindow(): BrowserWindow {
     show: false,
     backgroundColor: '#0E1014',
     autoHideMenuBar: true,
-    title: 'Clip Shelf',
+    title: TITLE,
     // On Windows the .ico, which has a simpler drawing for the small places like the taskbar.
-    icon: process.platform === 'win32' ? iconIco : iconPng,
+    icon: process.platform === 'win32' ? (testRoot ? testIcon() : iconIco) : iconPng,
     // The top bar of the app doubles as the title bar. Windows still draws the minimize, maximize and
     // close buttons (so snap layouts and keyboard shortcuts keep working), in the colours of the bar.
     ...(process.platform === 'darwin'
@@ -52,6 +66,8 @@ function createWindow(): BrowserWindow {
     }
   })
   if (state.maximized) win.maximize()
+  // The page has its own title, which would take the TEST off again.
+  if (testRoot) win.on('page-title-updated', (e) => e.preventDefault())
   trackWindowState(win, stateFile)
   win.on('ready-to-show', () => win.show())
   // The side buttons of the mouse (Windows reports them as app commands).
@@ -86,13 +102,15 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(async () => {
     electronApp.setAppUserModelId('com.itsfrits.clipshelf')
+    // A taskbar button of its own, so the test copy never shares one with npm run dev.
+    if (testRoot) app.setAppUserModelId('com.itsfrits.clipshelf.test')
     app.on('browser-window-created', (_, w) => optimizer.watchWindowShortcuts(w))
 
     const dataDir = app.getPath('userData')
     const logDir = join(dataDir, 'logs')
     initLogging(
       logDir,
-      `Clip Shelf ${app.getVersion()} started (${process.platform} ${process.arch}, Electron ${process.versions.electron}, ${app.isPackaged ? 'installed' : 'development'})`
+      `Clip Shelf ${app.getVersion()} started (${process.platform} ${process.arch}, Electron ${process.versions.electron}, ${app.isPackaged ? 'installed' : 'development'}${testRoot ? ', test copy' : ''})`
     )
     const cacheDir = join(dataDir, 'clip-cache')
     const getWindow = (): BrowserWindow | null => mainWindow
@@ -112,7 +130,7 @@ if (!app.requestSingleInstanceLock()) {
 
     const updater = new Updater((status) => emit('updater:status', status))
     handleClipProtocol(library)
-    registerIpc({ library, user, updater, getWindow, logDir })
+    registerIpc({ library, user, updater, getWindow, logDir, testRoot })
 
     mainWindow = createWindow()
     mainWindow.on('closed', () => {
