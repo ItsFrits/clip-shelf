@@ -32,6 +32,7 @@ import {
   scopedFilters,
   uniqueName
 } from '@shared/presets'
+import { platformText } from '@shared/platform'
 import { neighbourClip } from '@shared/playlist'
 import {
   EMPTY_CLIP_USER,
@@ -732,24 +733,30 @@ export const useApp = create<AppState>((set, get) => ({
     if (list.length === 0) return false
     const copies = list.reduce((n, c) => n + c.files.length, 0)
     const withAudio = list.reduce((n, c) => n + c.files.filter((f) => f.audioPath).length, 0)
+    const words = (text: string): string => platformText(text, get().appInfo.platform)
     const parts = [
-      list.length === 1
-        ? 'This clip will be moved to your recycle bin.'
-        : `${list.length} clips will be moved to your recycle bin.`
+      words(
+        list.length === 1
+          ? 'This clip will be moved to your recycle bin.'
+          : `${list.length} clips will be moved to your recycle bin.`
+      )
     ]
     if (copies > list.length)
       parts.push(`Duplicates are included, so ${copies} files are affected.`)
     if (withAudio > 0) parts.push('Separate audio files that belong to them go along.')
     parts.push(
-      'Your tags and notes are kept, so restoring a file from the recycle bin brings them back.'
+      words(
+        'Your tags and notes are kept, so restoring a file from the recycle bin brings them back.'
+      )
     )
     const ok = await ask({
-      title:
+      title: words(
         list.length === 1
           ? 'Move clip to recycle bin?'
-          : `Move ${list.length} clips to recycle bin?`,
+          : `Move ${list.length} clips to recycle bin?`
+      ),
       body: parts.join(' '),
-      confirmLabel: 'Move to recycle bin',
+      confirmLabel: words('Move to recycle bin'),
       danger: true
     })
     if (!ok) return false
@@ -762,7 +769,7 @@ export const useApp = create<AppState>((set, get) => ({
         }
       )
     } else {
-      toast(`Moved ${res.trashed} clip${res.trashed === 1 ? '' : 's'} to the recycle bin.`)
+      toast(words(`Moved ${res.trashed} clip${res.trashed === 1 ? '' : 's'} to the recycle bin.`))
     }
     set((s) => ({ selected: new Set([...s.selected].filter((k) => !keys.includes(k))) }))
     return res.trashed > 0

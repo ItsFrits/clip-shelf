@@ -1,9 +1,11 @@
 import { type Stats, promises as fsp, realpathSync, watch } from 'fs'
 import { join, sep } from 'path'
 import { isAudioFile, isVideoFile } from './scanner'
+import { watchTree } from './treeWatch'
 
 /*
- * Watches one folder with a single watch of the operating system, subfolders included.
+ * Watches one folder with a single watch of the operating system, subfolders included. Linux has no
+ * such watch, there it is one per folder (treeWatch.ts).
  *
  * Do not watch files one by one. On Windows such a watch is really a watch on the whole folder, so
  * with thousands of clips every change is delivered thousands of times, on the thread that also
@@ -26,6 +28,8 @@ export interface FolderWatcherOptions {
 }
 
 export interface FolderWatcher {
+  /** Only set where watches are made folder by folder: resolves when they are all in place. */
+  ready?: Promise<void>
   close: () => void
 }
 
@@ -36,6 +40,9 @@ interface FileState {
 
 /** After dropped changes the folder is read once it is quiet, but never later than this. */
 const LOST_MAX_WAIT_MS = 30_000
+
+/** Whether the system can watch a folder with all its subfolders in one go. */
+const HAS_RECURSIVE_WATCH = process.platform === 'win32' || process.platform === 'darwin'
 
 const isMediaFile = (path: string): boolean => isVideoFile(path) || isAudioFile(path)
 
@@ -140,34 +147,43 @@ export function watchFolder(root: string, opts: FolderWatcherOptions): FolderWat
     )
   }
 
-  // The real path avoids trouble with short (8.3) names, the paths we report use the configured one.
-  const watcher = watch(
-    realpathSync.native(root),
-    { recursive: opts.includeSubfolders },
-    (event, filename) => {
-      if (closed) return
-      if (!filename) {
-        lostSince ||= Date.now()
-        armLost()
-        return
-      }
-      if (lostSince) armLost()
-      const parts = filename.toString().split(sep)
-      if (parts.some((p) => opts.ignore(p))) return
-      void check(join(root, ...parts), event === 'rename')
+  const onEvent = (event: string, filename: string | null): void => {
+    if (closed) return
+    if (!filename) {
+      lostSince ||= Date.now()
+      armLost()
+      return
     }
-  )
-  watcher.on('error', (err) => {
+    if (lostSince) armLost()
+    const parts = filename.split(sep)
+    if (parts.some((p) => opts.ignore(p))) return
+    void check(join(root, ...parts), event === 'rename')
+  }
+  const onError = (err: unknown): void => {
     if (!closed) opts.onError(err)
-  })
+  }
+
+  // The real path avoids trouble with short (8.3) names, the paths we report use the configured one.
+  const real = realpathSync.native(root)
+  let system: { ready?: Promise<void>; close: () => void }
+  if (opts.includeSubfolders && !HAS_RECURSIVE_WATCH) {
+    system = watchTree(real, opts.ignore, onEvent, onError)
+  } else {
+    const watcher = watch(real, { recursive: opts.includeSubfolders }, (event, filename) =>
+      onEvent(event, filename?.toString() ?? null)
+    )
+    watcher.on('error', onError)
+    system = watcher
+  }
 
   return {
+    ready: system.ready,
     close: () => {
       closed = true
       for (const timer of waiting.values()) clearTimeout(timer)
       waiting.clear()
       if (lostTimer) clearTimeout(lostTimer)
-      watcher.close()
+      system.close()
     }
   }
 }

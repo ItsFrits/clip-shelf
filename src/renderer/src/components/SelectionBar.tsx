@@ -1,5 +1,6 @@
 import { Check, Download, FolderMinus, FolderPlus, Pin, Star, Tag, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { platformText } from '@shared/platform'
 import { bottomBarRef } from '../lib/bottomBar'
 import { useApp, useSettings } from '../lib/store'
 import { Stars } from './Stars'
@@ -19,6 +20,7 @@ function Bar(): React.JSX.Element {
   const patch = useApp((s) => s.patch)
   const addTagByName = useApp((s) => s.addTagByName)
   const trashKeys = useApp((s) => s.trashKeys)
+  const platform = useApp((s) => s.appInfo.platform)
   const projects = useApp((s) => s.user.projects)
   const projectId = useApp((s) => s.projectId)
   const activeId = useApp((s) => s.user.settings.activeProjectId)
@@ -183,7 +185,7 @@ function Bar(): React.JSX.Element {
         )}
         <button className="btn danger" onClick={() => void trashKeys(keys)}>
           <Trash2 size={16} strokeWidth={1.75} />
-          Move to recycle bin
+          {platformText('Move to recycle bin', platform)}
         </button>
         <button className="btn icon ghost" aria-label="Clear selection" onClick={clear}>
           <X size={18} />

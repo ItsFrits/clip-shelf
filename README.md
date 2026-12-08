@@ -11,6 +11,36 @@ Browse, tag and organize gameplay clips that are spread over many folders, then 
 - Every keyboard shortcut can be changed in Settings.
 - Updates itself from GitHub Releases.
 
+## Install
+
+Everything is on the [latest release](https://github.com/ItsFrits/clip-shelf/releases/latest).
+
+### Windows
+
+Download `clip-shelf-<version>-setup.exe` and run it. The installer is not code signed yet, so Windows SmartScreen shows "unknown publisher" the first time. Click _More info_, then _Run anyway_.
+
+### Linux
+
+Download `clip-shelf-x86_64.AppImage`, put it in a folder where it can stay (it replaces itself when it updates), make it executable and start it:
+
+```bash
+chmod +x clip-shelf-x86_64.AppImage
+./clip-shelf-x86_64.AppImage
+```
+
+An AppImage needs FUSE 2, which not every distribution installs by itself:
+
+- Arch: `sudo pacman -S fuse2`
+- Ubuntu 24.04 and newer: `sudo apt install libfuse2t64`
+
+If you run Wayland and dragging clips into another program does not work, close Clip Shelf and start it like this:
+
+```bash
+./clip-shelf-x86_64.AppImage --ozone-platform=x11
+```
+
+The Linux version is new and less tested than the Windows one.
+
 ## Develop
 
 ```bash
@@ -31,15 +61,13 @@ If `npm run dev` says the Electron binary is missing, run `node node_modules/ele
 
 ## Release a new version
 
-1. Change the version: `npm version patch` (or `minor` / `major`). This also creates a git tag like `v0.1.1`.
-2. Push the commit and the tag: `git push --follow-tags`.
-3. GitHub Actions builds the installer and publishes it as a release. Installed copies of the app download it by themselves.
-
-The installer is not code signed yet, so Windows SmartScreen shows "unknown publisher" the first time. Click _More info_, then _Run anyway_.
+1. Write what changed under `## Unreleased` in `CHANGELOG.md`.
+2. On a clean `main`: `npm run release -- X.Y.Z`. This sets the version, runs the checks, commits, pushes and tags `vX.Y.Z`.
+3. GitHub Actions builds the Windows installer and the Linux AppImage and publishes them as one release. Installed copies of the app download it by themselves.
 
 ## Where the data lives
 
-In `%APPDATA%\Clip Shelf`:
+In `%APPDATA%\Clip Shelf` on Windows and `~/.config/Clip Shelf` on Linux:
 
 - `userdata.json` - your tags, notes, ratings, folders and settings (this is the one that matters, `backups/` has daily copies)
 - `index.json` - what the scanner found, can be deleted any time, it is rebuilt

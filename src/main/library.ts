@@ -411,6 +411,8 @@ export class Library {
     rt.scanning = true
     this.emitFolders()
     try {
+      // Read only once everything is watched, or a clip that arrives in between is missed.
+      if (rt.watcher?.ready) await rt.watcher.ready
       const result = await scanFolder(f.path, {
         includeSubfolders: f.includeSubfolders,
         pairAudio: f.pairAudio,
@@ -736,7 +738,7 @@ export class Library {
 
   // ---------------------------------------------------------------- deleting
 
-  /** Move every copy of the clips (and their separate audio files) to the recycle bin. */
+  /** Move every copy of the clips (and their separate audio files) to the recycle bin or trash. */
   async trashClips(keys: string[], trash: (path: string) => Promise<void>): Promise<TrashResult> {
     const result: TrashResult = { trashed: 0, failed: [] }
     const touched: string[] = []

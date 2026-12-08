@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { effectiveKeymap, formatChord } from '@shared/keymap'
+import { platformText } from '@shared/platform'
 import { clipAfterRemoval, presentClips } from '@shared/playlist'
 import type { Clip, PreparedAudio } from '@shared/types'
 import {
@@ -87,6 +88,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
   const updateSettings = useApp((s) => s.updateSettings)
   const startDrag = useApp((s) => s.startDrag)
   const trashKeys = useApp((s) => s.trashKeys)
+  const platform = useApp((s) => s.appInfo.platform)
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const [mixer, setMixer] = useState<Mixer | null>(null)
@@ -269,7 +271,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
     [rate, changeRate]
   )
 
-  // Move the open clip to the recycle bin and go on with the next one.
+  // Move the open clip to the recycle bin or trash and go on with the next one.
   const remove = useCallback(async () => {
     const before = useApp.getState()
     const target = clipAfterRemoval(before.playerList, key, (k) => before.clips.has(k))
@@ -978,7 +980,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
               onClick={() => void remove()}
             >
               <Trash2 size={16} />
-              Move to recycle bin
+              {platformText('Move to recycle bin', platform)}
             </button>
           </section>
         </aside>

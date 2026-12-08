@@ -34,6 +34,16 @@ nsis:
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+linux:
+  executableName: clip-shelf
+  icon: build/icon.png
+  category: AudioVideo
+  target:
+    - AppImage
+appImage:
+  # No version in the name: the file keeps its name when the app updates itself, so shortcuts to it
+  # keep working.
+  artifactName: ${name}-x86_64.${ext}
 npmRebuild: false
 publish:
   provider: github
