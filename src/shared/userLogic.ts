@@ -27,7 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   presets: null,
   activePresetId: null,
   activeProjectId: null,
-  loopPart: false,
+  onlyPart: false,
   lastMomentTagId: null,
   publishActivatesNew: false,
   rankUseRatings: true,

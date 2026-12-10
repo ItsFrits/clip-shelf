@@ -212,8 +212,8 @@ export interface Settings {
   activePresetId: string | null
   /** The project that the Add to project key puts clips in. */
   activeProjectId: string | null
-  /** In the player, play only from the begin mark to the end mark, over and over. */
-  loopPart: boolean
+  /** In the player, play only from the begin mark to the end mark. */
+  onlyPart: boolean
   /** The tag used last on a moment. It is offered first for the next one. */
   lastMomentTagId: string | null
   /** The publish window: make the project with the unused clips the active one. As you left it. */

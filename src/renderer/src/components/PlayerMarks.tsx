@@ -1,4 +1,4 @@
-import { ChevronsLeft, ChevronsRight, Repeat1, X } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { effectiveKeymap, formatChord } from '@shared/keymap'
 import {
@@ -84,6 +84,7 @@ export function SeekMarks({
   const marks = useApp((s) => s.user.clips[clipKey]?.marks)
   const tagById = useApp((s) => s.tagById)
   const setCapturing = useApp((s) => s.setCapturing)
+  const onlyPart = useApp((s) => s.user.settings.onlyPart)
   const [drag, setDrag] = useState<{ id: string; ms: number } | null>(null)
   const press = useRef<{
     item: Item
@@ -182,6 +183,13 @@ export function SeekMarks({
 
   return (
     <div className="mk-layer" aria-hidden="true">
+      {hasPart && onlyPart && (
+        // The rest of the bar is out of reach while only the marked part plays.
+        <>
+          <div className="mk-dim" style={{ left: 0, width: `${percent(from)}%` }} />
+          <div className="mk-dim" style={{ left: `${percent(to)}%`, right: 0 }} />
+        </>
+      )}
       {hasPart && (
         <div
           className="mk-part"
@@ -215,7 +223,10 @@ interface Field {
   isNew: boolean
   /** The video was playing, so it goes on afterwards. */
   resume: boolean
-  /** Where the focus goes back to. */
+  /**
+   * Where the focus goes back to: the button that was pressed with the keyboard. Not after a mouse
+   * click, or the next Enter would press it again instead of pausing.
+   */
   opener: HTMLElement | null
 }
 
@@ -332,9 +343,6 @@ export function PlayerMarks({
     if (to !== null) jump(to)
   }
 
-  const toggleLoopPart = (): void =>
-    updateSettings({ loopPart: !useApp.getState().user.settings.loopPart })
-
   useEffect(() => {
     const cleanups = [
       registerPlayerAction('markStart', () => mark('start')),
@@ -343,8 +351,7 @@ export function PlayerMarks({
       registerPlayerAction('markHighlight', () => highlight(false, null)),
       registerPlayerAction('markHighlightAgain', () => highlight(true, null)),
       registerPlayerAction('prevMark', () => step(-1)),
-      registerPlayerAction('nextMark', () => step(1)),
-      registerPlayerAction('toggleLoopPart', toggleLoopPart)
+      registerPlayerAction('nextMark', () => step(1))
     ]
     return () => cleanups.forEach((c) => c())
   })
@@ -384,8 +391,6 @@ export function PlayerMarks({
     return chosenId ? [chosenId, ...rest] : rest
   }, [open, chosenId])
 
-  const hasPart = marks?.startMs !== undefined || marks?.endMs !== undefined
-
   return (
     <>
       <div className="mk-tools" role="group" aria-label="Marks for a montage">
@@ -424,7 +429,7 @@ export function PlayerMarks({
           type="button"
           className="btn small"
           data-tip="Something worth showing, like a shot or a flip reset"
-          onClick={(e) => highlight(false, e.currentTarget)}
+          onClick={(e) => highlight(false, e.detail === 0 ? e.currentTarget : null)}
         >
           <Shape kind="highlight" />
           Highlight
@@ -464,21 +469,6 @@ export function PlayerMarks({
         >
           <ChevronsRight size={15} />
         </button>
-        <button
-          type="button"
-          className={'btn small' + (settings.loopPart ? ' on' : '')}
-          aria-pressed={settings.loopPart}
-          data-tip={
-            hasPart || !settings.loopPart
-              ? 'Play only from begin to end, over and over'
-              : 'This clip has no begin or end, so it plays as normal'
-          }
-          onClick={toggleLoopPart}
-        >
-          <Repeat1 size={14} />
-          Loop marked part
-          <KeyHint>{chord('toggleLoopPart')}</KeyHint>
-        </button>
       </div>
 
       {items.length > 0 && (
@@ -514,7 +504,7 @@ export function PlayerMarks({
                         ms: item.ms,
                         isNew: false,
                         resume: false,
-                        opener: e.currentTarget
+                        opener: e.detail === 0 ? e.currentTarget : null
                       })
                     }
                   >

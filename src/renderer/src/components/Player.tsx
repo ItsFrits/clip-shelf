@@ -1,4 +1,5 @@
 import {
+  Brackets,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -52,12 +53,43 @@ const SEEK_STEP = 5
 /** How close (px) the mouse has to be to the side of the video to show the previous or next clip button. */
 const NEAR_PX = 120
 
-/** The part the video has to stay in, when Loop marked part is on and this clip has one. */
-function loopedPart(key: string, videoSeconds: number): { from: number; to: number } | null {
+/** The part of the video, in seconds, that it stays in. */
+interface Part {
+  from: number
+  to: number
+}
+
+/** The marked part of a clip, when Only play marked part is on and the clip has one. */
+function onlyPart(key: string, videoSeconds: number): Part | null {
   const { user } = useApp.getState()
-  if (!user.settings.loopPart || !(videoSeconds > 0)) return null
+  if (!user.settings.onlyPart || !(videoSeconds > 0)) return null
   const part = markedPart(user.clips[key]?.marks, videoSeconds * 1000)
   return part ? { from: part.startMs / 1000, to: (part.endMs ?? 0) / 1000 } : null
+}
+
+/** A time to jump to, kept inside the video, and inside the marked part when only that plays. */
+function within(key: string, video: HTMLVideoElement, seconds: number): number {
+  const length = video.duration || 0
+  const part = onlyPart(key, length)
+  return Math.max(part?.from ?? 0, Math.min(part?.to ?? length, seconds))
+}
+
+/** The marked part has played to its end. The same happens as at the end of a whole clip. */
+function partEnded(video: HTMLVideoElement, part: Part): void {
+  const s = useApp.getState()
+  const { autoplayNext, loop } = s.user.settings
+  // Not on to the next clip while a tag or note is being written, or a question is open.
+  const busy = isTyping(document.activeElement) || !!s.confirm
+  if (autoplayNext && !busy) {
+    video.pause()
+    s.stepPlayer(1)
+  } else if (autoplayNext || loop) {
+    video.currentTime = part.from
+    void video.play().catch(() => undefined)
+  } else {
+    video.pause()
+    if (video.currentTime > part.to) video.currentTime = part.to
+  }
 }
 
 /** The player, or a message when the open clip left the library. */
@@ -111,6 +143,8 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
   const openUnmarked = useApp((s) => s.openUnmarked)
 
   const videoRef = useRef<HTMLVideoElement>(null)
+  // Where playing started, which is where stopping goes back to.
+  const playedFrom = useRef(0)
   const [mixer, setMixer] = useState<Mixer | null>(null)
   const mixerRef = useRef<Mixer | null>(null)
   const [prepared, setPrepared] = useState<PreparedAudio | null>(null)
@@ -207,6 +241,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
         setPrepared(p)
         setVolumes(levels.map((l) => l.volume))
         setMuted(levels.map((l) => l.muted))
+        playedFrom.current = video.currentTime
         void video.play().catch(() => undefined)
       })
       .catch((e: Error) => {
@@ -228,13 +263,22 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
     mixer?.setMaster(settings.masterVolume, settings.masterMuted)
   }, [mixer, settings.masterVolume, settings.masterMuted])
 
-  // Keep the video loop setting in line with the settings. A looped part does its own looping.
-  const partLoops =
-    settings.loopPart && (user.marks?.startMs !== undefined || user.marks?.endMs !== undefined)
+  // Keep the video loop setting in line with the settings. When only the marked part plays, the
+  // looping is done by hand.
+  const hasPart = user.marks?.startMs !== undefined || user.marks?.endMs !== undefined
+  const partOnly = settings.onlyPart && hasPart
   useEffect(() => {
     const v = videoRef.current
-    if (v) v.loop = settings.loop && !settings.autoplayNext && !partLoops
-  }, [settings.loop, settings.autoplayNext, partLoops, key])
+    if (v) v.loop = settings.loop && !settings.autoplayNext && !partOnly
+  }, [settings.loop, settings.autoplayNext, partOnly, key])
+
+  // Switching to only the marked part brings the video into it.
+  useEffect(() => {
+    const v = videoRef.current
+    if (!settings.onlyPart || !v) return
+    const part = onlyPart(key, v.duration)
+    if (part && (v.currentTime < part.from || v.currentTime > part.to)) v.currentTime = part.from
+  }, [settings.onlyPart, key])
 
   // Progress display, drawn straight into the DOM so it does not re-render the page.
   useEffect(() => {
@@ -249,10 +293,11 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
         if (headRef.current) headRef.current.style.left = `${pct}%`
         if (timeRef.current) timeRef.current.textContent = fmtSeconds(t, true)
         if (frameRef.current) frameRef.current.textContent = `Frame ${Math.round(t * fps)}`
-        // Loop marked part: past the end, or well before the begin, it starts over.
+        // Only the marked part: stop at its end, and never play from well before it.
         const open = useApp.getState().playerKey
-        const part = open && !v.paused && !v.seeking ? loopedPart(open, d) : null
-        if (part && (t >= part.to - 0.01 || t < part.from - 0.3)) v.currentTime = part.from
+        const part = open && !v.paused && !v.seeking ? onlyPart(open, d) : null
+        if (part && t >= part.to - 0.01) partEnded(v, part)
+        else if (part && t < part.from - 0.3) v.currentTime = part.from
         // A clip counts as watched once it has been played to the end.
         if (!watchedMarked.current && d > 0 && !v.paused && t >= d - 0.3) {
           watchedMarked.current = true
@@ -268,14 +313,28 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
     return () => cancelAnimationFrame(raf)
   }, [fps])
 
-  const togglePlay = useCallback(() => {
-    const v = videoRef.current
-    if (!v) return
-    const resuming = v.paused
-    if (resuming) void v.play().catch(() => undefined)
-    else v.pause()
-    setIndicator({ id: ++indicatorId.current, kind: resuming ? 'play' : 'pause' })
-  }, [])
+  /** Play or pause. `back` goes back to where playing started when it pauses. */
+  const playOrPause = useCallback(
+    (back: boolean) => {
+      const v = videoRef.current
+      if (!v) return
+      const resuming = v.paused
+      if (resuming) {
+        // At the end of the marked part, playing starts it again.
+        const part = onlyPart(key, v.duration)
+        if (part && (v.currentTime >= part.to - 0.05 || v.currentTime < part.from - 0.05))
+          v.currentTime = part.from
+        playedFrom.current = v.ended ? 0 : v.currentTime
+        void v.play().catch(() => undefined)
+      } else {
+        v.pause()
+        if (back) v.currentTime = within(key, v, playedFrom.current)
+      }
+      setIndicator({ id: ++indicatorId.current, kind: resuming ? 'play' : 'pause' })
+    },
+    [key]
+  )
+  const togglePlay = useCallback(() => playOrPause(false), [playOrPause])
 
   const stepFrame = useCallback(
     (dir: 1 | -1) => {
@@ -286,16 +345,19 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
       setPeek(true)
       if (peekTimer.current) clearTimeout(peekTimer.current)
       peekTimer.current = setTimeout(() => setPeek(false), 1500)
-      v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + dir / fps))
+      v.currentTime = within(key, v, v.currentTime + dir / fps)
     },
-    [fps]
+    [fps, key]
   )
 
-  const seekBy = useCallback((seconds: number) => {
-    const v = videoRef.current
-    if (!v || !v.duration) return
-    v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + seconds))
-  }, [])
+  const seekBy = useCallback(
+    (seconds: number) => {
+      const v = videoRef.current
+      if (!v || !v.duration) return
+      v.currentTime = within(key, v, v.currentTime + seconds)
+    },
+    [key]
+  )
 
   const changeRate = useCallback((r: number) => {
     setRate(r)
@@ -329,7 +391,11 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
   // Player hotkeys. The bindings themselves live in the keymap.
   useEffect(() => {
     const cleanups = [
+      registerPlayerAction('playStop', () => playOrPause(true)),
       registerPlayerAction('playPause', togglePlay),
+      registerPlayerAction('toggleOnlyPart', () =>
+        updateSettings({ onlyPart: !useApp.getState().user.settings.onlyPart })
+      ),
       registerPlayerAction('frameBack', () => stepFrame(-1)),
       registerPlayerAction('frameForward', () => stepFrame(1)),
       registerPlayerAction('seekBack', () => seekBy(-SEEK_STEP)),
@@ -369,7 +435,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
       )
     }
     return () => cleanups.forEach((c) => c())
-  }, [togglePlay, stepFrame, seekBy, stepSpeed, stepPlayer, updateSettings, remove])
+  }, [playOrPause, togglePlay, stepFrame, seekBy, stepSpeed, stepPlayer, updateSettings, remove])
 
   // Seek bar
   const seekFromEvent = (e: React.PointerEvent<HTMLDivElement>): void => {
@@ -377,7 +443,9 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
     if (!v || !v.duration) return
     const rect = e.currentTarget.getBoundingClientRect()
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-    v.currentTime = ratio * v.duration
+    v.currentTime = within(key, v, ratio * v.duration)
+    // Picking a spot on the bar while it plays is the new place to go back to.
+    if (!v.paused) playedFrom.current = v.currentTime
   }
 
   const status = clipStatus(user)
@@ -523,15 +591,13 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
               onPause={() => setPlaying(false)}
               onLoadedMetadata={(e) => {
                 setDuration(e.currentTarget.duration)
-                const part = loopedPart(key, e.currentTarget.duration)
+                const part = onlyPart(key, e.currentTarget.duration)
                 if (part && part.from > 0) e.currentTarget.currentTime = part.from
               }}
               onEnded={(e) => {
-                // Looping the marked part wins over playing the next clip.
-                const part = loopedPart(key, e.currentTarget.duration)
+                const part = onlyPart(key, e.currentTarget.duration)
                 if (part) {
-                  e.currentTarget.currentTime = part.from
-                  void e.currentTarget.play().catch(() => undefined)
+                  partEnded(e.currentTarget, part)
                   return
                 }
                 if (!settings.autoplayNext) return
@@ -692,8 +758,22 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
                   </button>
                 ))}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 18, marginLeft: 'auto' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <div className="play-opts">
+                <label
+                  data-tip={
+                    (settings.onlyPart && !hasPart
+                      ? 'This clip has no begin or end, so it plays as normal'
+                      : 'Play only from begin to end') + ` (${chord('toggleOnlyPart')})`
+                  }
+                >
+                  <input
+                    type="checkbox"
+                    checked={settings.onlyPart}
+                    onChange={(e) => updateSettings({ onlyPart: e.target.checked })}
+                  />
+                  <Brackets size={14} /> Only play marked part
+                </label>
+                <label>
                   <input
                     type="checkbox"
                     checked={settings.loop}
@@ -701,7 +781,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
                   />
                   <Repeat size={14} /> Loop
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <label>
                   <input
                     type="checkbox"
                     checked={settings.autoplayNext}
@@ -716,7 +796,10 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
               {settings.showKeyHints && (
                 <>
                   <span>
-                    <span className="kbd">{chord('playPause')}</span> play
+                    <span className="kbd">{chord('playStop')}</span> play / stop
+                  </span>
+                  <span>
+                    <span className="kbd">{chord('playPause')}</span> pause
                   </span>
                   <span>
                     <span className="kbd">{chord('frameBack')}</span>{' '}
