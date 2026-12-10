@@ -95,7 +95,8 @@ export const ACTIONS: ActionDef[] = [
     label: 'Right video: 5 seconds forward',
     scope: 'rank',
     defaults: ['D']
-  }
+  },
+  { id: 'rankMute', label: 'Sound off / on', scope: 'rank', defaults: ['M'] }
 ]
 
 export type Keymap = Record<string, string[]>
