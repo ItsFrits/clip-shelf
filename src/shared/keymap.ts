@@ -73,6 +73,12 @@ export const ACTIONS: ActionDef[] = [
   { id: 'prevMark', label: 'Previous mark', scope: 'player', defaults: ['Ctrl+ArrowLeft'] },
   { id: 'nextMark', label: 'Next mark', scope: 'player', defaults: ['Ctrl+ArrowRight'] },
   { id: 'toggleLoopPart', label: 'Loop the marked part', scope: 'player', defaults: ['Shift+O'] },
+  {
+    id: 'nextUnmarked',
+    label: 'Next clip without marks (while marking a project)',
+    scope: 'player',
+    defaults: []
+  },
   { id: 'speedDown', label: 'Slower', scope: 'player', defaults: ['J'] },
   { id: 'speedUp', label: 'Faster', scope: 'player', defaults: ['L'] },
   { id: 'prevClip', label: 'Previous clip', scope: 'player', defaults: ['PageUp'] },

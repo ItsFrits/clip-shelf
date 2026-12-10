@@ -44,6 +44,11 @@ export function fmtSeconds(sec: number, withCenti = false): string {
   return withCenti ? `${base}.${pad(Math.floor((sec % 1) * 100))}` : base
 }
 
+/** The length of a marked part: "5.7 s", or "1:05" from a minute on. */
+export function fmtPart(ms: number): string {
+  return ms < 59950 ? `${(ms / 1000).toFixed(1)} s` : fmtDuration(ms)
+}
+
 export function fmtTime(ts: number): string {
   const d = new Date(ts)
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`

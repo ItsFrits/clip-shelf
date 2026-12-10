@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Download,
   Eye,
+  Flag,
   FolderOpen,
   LayoutGrid,
   Pause,
@@ -19,8 +20,9 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { effectiveKeymap, formatChord } from '@shared/keymap'
-import { markedPart, momentCounts } from '@shared/marks'
+import { hasMarks, markedPart, momentCounts } from '@shared/marks'
 import { platformText } from '@shared/platform'
+import { pickedKeys } from '@shared/projects'
 import { clipAfterRemoval, presentClips } from '@shared/playlist'
 import type { Clip, PreparedAudio } from '@shared/types'
 import {
@@ -103,6 +105,10 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
   const startDrag = useApp((s) => s.startDrag)
   const trashKeys = useApp((s) => s.trashKeys)
   const platform = useApp((s) => s.appInfo.platform)
+  // Set while going through the clips of a project to mark them.
+  const marking = useApp((s) => s.user.projects.find((p) => p.id === s.markingProject))
+  const allUser = useApp((s) => s.user.clips)
+  const openUnmarked = useApp((s) => s.openUnmarked)
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const [mixer, setMixer] = useState<Mixer | null>(null)
@@ -142,6 +148,11 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
   const present = useMemo(() => presentClips(playerList, (k) => clips.has(k)), [playerList, clips])
   const index = present.indexOf(key)
   const fps = clip.fps && clip.fps > 0 ? clip.fps : 30
+  const unmarkedLeft = marking
+    ? pickedKeys(marking.order, marking.skipped).filter(
+        (k) => k !== key && clips.has(k) && !hasMarks(allUser[k]?.marks)
+      ).length
+    : 0
 
   // One mixer for the life of this video element.
   useEffect(() => {
@@ -341,7 +352,11 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
         const cur = useApp.getState().user.clips[k]?.watched ?? false
         useApp.getState().patch([k], { set: { watched: !cur } }, 'Watched')
       }),
-      registerPlayerAction('deleteClip', () => void remove())
+      registerPlayerAction('deleteClip', () => void remove()),
+      registerPlayerAction('nextUnmarked', () => {
+        const s = useApp.getState()
+        if (s.markingProject && s.playerKey) s.openUnmarked(s.markingProject, s.playerKey)
+      })
     ]
     for (let n = 1; n <= 5; n++) {
       cleanups.push(
@@ -447,6 +462,22 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
           <span className="muted" style={{ fontSize: 13 }}>
             {index >= 0 ? `Clip ${index + 1} of ${present.length} in this view` : 'Random pick'}
           </span>
+          {marking && (
+            <button
+              className="btn"
+              disabled={unmarkedLeft === 0}
+              data-tip={
+                unmarkedLeft > 0
+                  ? `${unmarkedLeft} more in “${marking.name}” without marks`
+                  : `No other clip in “${marking.name}” is without marks`
+              }
+              onClick={() => openUnmarked(marking.id, key)}
+            >
+              <Flag size={16} />
+              Next without marks
+              {chord('nextUnmarked') && <KeyHint>{chord('nextUnmarked')}</KeyHint>}
+            </button>
+          )}
           <button className="btn outline" onClick={randomClip}>
             <Shuffle size={16} strokeWidth={2} />
             Random

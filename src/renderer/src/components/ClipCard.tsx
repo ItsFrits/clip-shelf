@@ -7,6 +7,7 @@ import { clipStatus, EMPTY_CLIP_USER } from '@shared/userLogic'
 import { STATUS_COLOR, STATUS_LABEL } from '../lib/filter'
 import { fmtBytes, fmtDay, fmtDuration, fmtTime } from '../lib/format'
 import { useApp } from '../lib/store'
+import { MarkBadge } from './MarkBadge'
 import { TagPills } from './TagPills'
 
 interface Props {
@@ -34,6 +35,8 @@ function ClipCardBase({ clip, showDate }: Props): React.JSX.Element {
     const p = s.user.projects.find((x) => x.id === s.projectId)
     return p ? p.order.indexOf(clip.key) + 1 : 0
   })
+
+  const inProject = useApp((s) => s.projectId !== null)
 
   // For a used clip, the tooltip on its status names the projects it is in.
   const projectNames = useApp((s) => (user.used ? projectsLabel(s.user.projects, clip.key) : ''))
@@ -124,6 +127,7 @@ function ClipCardBase({ clip, showDate }: Props): React.JSX.Element {
             <span className="dot" style={{ background: STATUS_COLOR[status] }} />
             {STATUS_LABEL[status]}
           </span>
+          {inProject && <MarkBadge clip={clip} />}
         </div>
         {user.rating > 0 && (
           <span className="rating-mini">

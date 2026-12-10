@@ -13,9 +13,12 @@ import type {
   UpdateStatus,
   UserData
 } from '@shared/types'
+import type { MontageExport } from '@shared/api'
+import { hasMarks, nextUnmarked } from '@shared/marks'
 import {
   cleanOrder,
   cleanPicks,
+  pickedKeys,
   sortByOrder,
   updateProject,
   type Picks,
@@ -167,6 +170,14 @@ interface AppState {
   clearSelection: () => void
 
   openPlayer: (key: string, list?: string[]) => void
+  /** The project whose clips are being marked one after the other, or null. */
+  markingProject: string | null
+  /**
+   * Open the next clip of a project without any marks: the first one, or the one after `after`.
+   */
+  openUnmarked: (id: string, after?: string) => void
+  /** Save the montage file of a project and say what is in it. */
+  exportMontage: (id: string) => Promise<void>
   closePlayer: () => void
   stepPlayer: (dir: 1 | -1) => void
   randomClip: () => void
@@ -597,13 +608,54 @@ export const useApp = create<AppState>((set, get) => ({
   selectAll: () => set((s) => ({ selected: new Set(s.visible.map((c) => c.key)) })),
   clearSelection: () => set({ selected: new Set(), anchorKey: null }),
 
+  markingProject: null,
   openPlayer: (key, list) =>
     set((s) => ({
       view: 'player',
       playerKey: key,
-      playerList: list ?? s.visible.map((c) => c.key)
+      playerList: list ?? s.visible.map((c) => c.key),
+      markingProject: null
     })),
-  closePlayer: () => set((s) => ({ view: 'library', playerKey: null, focusKey: s.playerKey })),
+  openUnmarked: (id, after) => {
+    const { user, clips, toast } = get()
+    const project = user.projects.find((p) => p.id === id)
+    if (!project) return
+    const list = pickedKeys(project.order, project.skipped).filter((k) => clips.has(k))
+    const next = nextUnmarked(list, (k) => hasMarks(user.clips[k]?.marks), after ?? null)
+    if (!next) {
+      toast('Every clip in the video has marks.')
+      return
+    }
+    set({ view: 'player', playerKey: next, playerList: list, markingProject: id })
+  },
+  exportMontage: async (id) => {
+    const toast = get().toast
+    let res: MontageExport | null
+    try {
+      res = await window.api.exportMontage(id)
+    } catch {
+      toast('The file could not be saved there.', { kind: 'error' })
+      return
+    }
+    if (!res) return
+    const left = [
+      res.unplaced > 0 ? `${plural(res.unplaced, 'clip')} without a place` : '',
+      res.unreachable > 0 ? `${plural(res.unreachable, 'clip')} whose file cannot be reached` : ''
+    ].filter(Boolean)
+    const out = left.length > 0 ? ` Left out: ${left.join(' and ')}.` : ''
+    toast(
+      res.clips > 0
+        ? `Saved the montage file with ${plural(res.clips, 'clip')}.${out}`
+        : `Nothing to export: no clip in the video can go in the file.${out}`
+    )
+  },
+  closePlayer: () =>
+    set((s) => ({
+      view: 'library',
+      playerKey: null,
+      focusKey: s.playerKey,
+      markingProject: null
+    })),
   stepPlayer: (dir) => {
     const { playerKey, playerList, clips } = get()
     if (!playerKey) return
