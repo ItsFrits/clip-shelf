@@ -30,9 +30,11 @@ import {
   cleanPicks,
   publishProject,
   updateProject,
+  type ProjectPlaces,
   type PublishPlan,
   removeFromAllProjects,
   removeFromProject,
+  restoreToProject,
   sanitizeProjects,
   syncUsed,
   uniqueProjectName,
@@ -286,6 +288,12 @@ export class UserDataStore {
   addToProject(id: string, keys: string[]): void {
     this.changeProjects((d) => {
       d.projects = addToProject(d.projects, id, keys)
+    })
+  }
+
+  restoreToProject(id: string, before: ProjectPlaces, keys: string[]): void {
+    this.changeProjects((d) => {
+      d.projects = restoreToProject(d.projects, id, before, keys)
     })
   }
 

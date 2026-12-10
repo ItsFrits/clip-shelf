@@ -55,8 +55,11 @@ function focusSearch(): void {
   el?.select()
 }
 
-/** Put the open clip, or the selected clips, in the active project. */
-function addToActiveProject(): void {
+/**
+ * Put the open clip, or the selected clips, in the active project. When they are all in it already,
+ * take them out again.
+ */
+function toggleInActiveProject(): void {
   const s = useApp.getState()
   const keys = s.view === 'player' ? (s.playerKey ? [s.playerKey] : []) : [...s.selected]
   const project = s.user.projects.find((p) => p.id === s.user.settings.activeProjectId)
@@ -67,6 +70,8 @@ function addToActiveProject(): void {
     })
   } else if (keys.length === 0) {
     s.toast('Select one or more clips first.')
+  } else if (keys.every((k) => project.clipKeys.includes(k))) {
+    s.removeFromProject(project.id, keys)
   } else {
     s.addToProject(project.id, keys)
   }
@@ -101,7 +106,7 @@ export function runAction(id: string): boolean {
       return true
     case 'addToProject':
       if (s.view !== 'library' && s.view !== 'player') return false
-      addToActiveProject()
+      toggleInActiveProject()
       return true
     case 'openSettings':
       if (s.view === 'settings') s.setView('library')

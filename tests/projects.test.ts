@@ -23,6 +23,7 @@ import {
   watchUrl,
   setPicked,
   removeFromProject,
+  restoreToProject,
   reverseOrder,
   sanitizeProjects,
   sortByOrder,
@@ -112,6 +113,40 @@ describe('adding and removing', () => {
     const list = [proj('1', ['a']), proj('2', ['a', 'b'])]
     expect(projectsOfClip(list, 'a').map((p) => p.id)).toEqual(['1', '2'])
     expect([...usedKeys(list)].sort()).toEqual(['a', 'b'])
+  })
+})
+
+describe('restoreToProject', () => {
+  const before = proj('p', ['a', 'b', 'c', 'd'], {
+    order: ['c', 'a', 'b', 'd'],
+    skipped: ['a'],
+    sent: ['b']
+  })
+
+  it('puts a clip back in its old place, with its picks', () => {
+    const without = removeFromProject([before], 'p', ['a'])
+    expect(restoreToProject(without, 'p', before, ['a'])).toEqual([before])
+  })
+
+  it('puts several clips back, also the first of the order', () => {
+    const without = removeFromProject([before], 'p', ['c', 'b'])
+    expect(restoreToProject(without, 'p', before, ['b', 'c'])).toEqual([before])
+  })
+
+  it('puts back a clip that had no place without giving it one', () => {
+    const p = proj('p', ['a', 'b'], { order: ['b'] })
+    const without = removeFromProject([p], 'p', ['a'])
+    expect(restoreToProject(without, 'p', p, ['a'])).toEqual([p])
+  })
+
+  it('keeps changes made since, and never adds a clip twice', () => {
+    const now = proj('p', ['b', 'd', 'e'], { order: ['e', 'b', 'd'] })
+    const [after] = restoreToProject([now], 'p', before, ['a', 'c'])
+    expect(after.clipKeys).toEqual(['a', 'b', 'c', 'd', 'e'])
+    // c was the first of the order, a came right after it.
+    expect(after.order).toEqual(['c', 'a', 'e', 'b', 'd'])
+    expect(after.skipped).toEqual(['a'])
+    expect(restoreToProject([after], 'p', before, ['a', 'c'])).toEqual([after])
   })
 })
 

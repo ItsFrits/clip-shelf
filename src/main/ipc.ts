@@ -1,7 +1,7 @@
 import { BrowserWindow, app, dialog, ipcMain, nativeImage, shell } from 'electron'
 import { existsSync, readFileSync } from 'fs'
 import icon from '../../resources/icon.png?asset'
-import { safeUrl, type PublishPlan } from '../shared/projects'
+import { safeUrl, type ProjectPlaces, type PublishPlan } from '../shared/projects'
 import type { ApiEventName, ApiEvents, ProjectStatus, Snapshot } from '../shared/types'
 import { TITLE_BAR_HEIGHT, titleBarColors } from '../shared/uiPrefs'
 import { mkdirSync } from 'fs'
@@ -110,6 +110,11 @@ export function registerIpc(ctx: IpcContext): void {
   })
   handle('removeFromProject', (id, keys) => {
     user.removeFromProject(id, keys)
+    emit('user:replaced', user.data)
+  })
+
+  handle('restoreToProject', (id: string, before: ProjectPlaces, keys: string[]) => {
+    user.restoreToProject(id, before, keys)
     emit('user:replaced', user.data)
   })
 

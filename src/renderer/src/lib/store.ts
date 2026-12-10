@@ -477,12 +477,18 @@ export const useApp = create<AppState>((set, get) => ({
     const drop = new Set(keys)
     const removed = project.clipKeys.filter((k) => drop.has(k))
     if (removed.length === 0) return
+    // Taking the last project away also takes the "used" switch with it, so Undo sets it again.
+    const byHand = removed.filter((k) => get().user.clips[k]?.usedManual)
     void window.api.removeFromProject(id, removed)
-    set((s) => ({ selected: new Set([...s.selected].filter((k) => !drop.has(k))) }))
+    // Inside the project the clips leave the screen, so they cannot stay selected.
+    if (get().projectId === id)
+      set((s) => ({ selected: new Set([...s.selected].filter((k) => !drop.has(k))) }))
     get().toast(`Removed ${plural(removed.length, 'clip')} from “${project.name}”.`, {
       actionLabel: 'Undo',
-      // The clips go back at the end of the project.
-      action: () => void window.api.addToProject(id, removed)
+      action: () =>
+        void window.api.restoreToProject(id, project, removed).then(() => {
+          if (byHand.length > 0) get().patch(byHand, { set: { usedManual: true, used: true } })
+        })
     })
   },
   deleteProject: async (id) => {

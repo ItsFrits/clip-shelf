@@ -24,7 +24,7 @@ export const ACTIONS: ActionDef[] = [
 
   {
     id: 'addToProject',
-    label: 'Add to the active project (the open clip, or the selected clips)',
+    label: 'Add to or take out of the active project (the open clip, or the selected clips)',
     scope: 'global',
     defaults: ['P']
   },
