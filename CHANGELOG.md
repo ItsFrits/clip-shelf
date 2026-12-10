@@ -5,6 +5,11 @@ All notable changes to Clip Shelf. Newest first.
 ## Unreleased
 
 ### Added
+- Montage marks. Mark per clip where the part for your montage begins and ends ([ and ]), where the goal is (G) and any highlights (H). They show on the seek bar, where you can drag them, and in a list under it. Your video files are not changed.
+- Tags on moments. A highlight asks for a tag, and Shift+H places one with the same tag as the last time. A clip with five flip resets shows Flip reset ×5.
+- Loop marked part (Shift+O) plays only from begin to end. Ctrl and the left or right arrow jump from mark to mark.
+- Projects show which clips have marks and how long the marked part is. The Order tab adds those up from the best clip down, and Next without marks takes you through the clips that are left.
+- Export for montage saves a file with the clips of a project and their marks, for a script that puts the montage together.
 - Jump 5 seconds back or forward in the player, with two new buttons or Shift and the left or right arrow.
 - Turn the sound off while ranking, with a button or the M key. It is the same switch as Mute everything in the player.
 - The publish window has a Make the new project active checkbox for the project that gets the clips you did not use.
