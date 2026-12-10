@@ -118,6 +118,8 @@ export interface Moment {
   /** Time in ms from the start of the file. */
   ms: number
   tagId?: string
+  /** A few words about what happens here, like "pass". Not a tag. */
+  note?: string
 }
 
 /** Where things happen in a clip, for a montage. */

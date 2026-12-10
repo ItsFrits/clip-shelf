@@ -13,8 +13,8 @@ export interface MontageFile {
 }
 
 /**
- * The file a montage script reads. Scripts depend on this shape: when it changes, `version` goes up.
- * All times are ms from the start of the file.
+ * The file a montage script reads. Scripts depend on this shape: when a field changes or goes away,
+ * `version` goes up. All times are ms from the start of the file.
  */
 export interface Montage {
   format: 'clip-shelf-montage'
@@ -33,7 +33,7 @@ export interface Montage {
     marks: {
       startMs?: number
       endMs?: number
-      moments: { type: Moment['type']; ms: number; tag?: string }[]
+      moments: { type: Moment['type']; ms: number; tag?: string; note?: string }[]
     }
   }[]
 }
@@ -79,7 +79,12 @@ export function buildMontage(
           .sort((a, b) => a.ms - b.ms)
           .map((m) => {
             const tag = m.tagId ? names.get(m.tagId) : undefined
-            return { type: m.type, ms: m.ms, ...(tag ? { tag } : {}) }
+            return {
+              type: m.type,
+              ms: m.ms,
+              ...(tag ? { tag } : {}),
+              ...(m.note ? { note: m.note } : {})
+            }
           })
       }
     })

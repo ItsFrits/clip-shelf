@@ -122,6 +122,26 @@ describe('computeVisible', () => {
     expect(run({ minRating: 5 })).toEqual(['b', 'c', 'd'])
     expect(run({ showUnrated: false })).toEqual(['a'])
   })
+  it('searches the notes on moments too', () => {
+    const withNote: UserData = {
+      ...user,
+      clips: {
+        ...user.clips,
+        b: {
+          ...EMPTY_CLIP_USER,
+          marks: { moments: [{ type: 'highlight', ms: 1, note: 'Pass from Sam' }] }
+        }
+      }
+    }
+    const found = computeVisible(
+      clips,
+      { user: withNote, tags: withNote.tags, folders: [] },
+      { ...DEFAULT_FILTERS, query: 'pass sam' },
+      DEFAULT_SETTINGS
+    )
+    expect(found.map((c) => c.key)).toEqual(['b'])
+  })
+
   it('searches names, notes and tag names', () => {
     expect(run({ query: 'pinch' })).toEqual(['c'])
     expect(run({ query: 'ceiling' })).toEqual(['c'])

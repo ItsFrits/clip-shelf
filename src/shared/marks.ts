@@ -6,6 +6,9 @@ import type { ClipMarks, ClipUser, Moment } from './types'
 /** Setting a mark again this close to where it is removes it. */
 export const SAME_SPOT_MS = 250
 
+/** The longest note a moment can have. */
+export const NOTE_MAX = 80
+
 /** One mark of a clip: the begin, the end, or the moment at this place in the list. */
 export type MarkRef = { kind: 'start' } | { kind: 'end' } | { kind: 'moment'; index: number }
 
@@ -101,6 +104,41 @@ function withTag(moment: Moment, tagId: string | null): Moment {
 
 export function setMomentTag(m: ClipMarks, index: number, tagId: string | null): ClipMarks {
   return { ...m, moments: m.moments.map((x, i) => (i === index ? withTag(x, tagId) : x)) }
+}
+
+function withNote(moment: Moment, note: string): Moment {
+  const clean = note.trim().slice(0, NOTE_MAX)
+  return clean ? { ...moment, note: clean } : without(moment, 'note')
+}
+
+/** Put a note on a moment. An empty one takes it off. */
+export function setMomentNote(m: ClipMarks, index: number, note: string): ClipMarks {
+  return { ...m, moments: m.moments.map((x, i) => (i === index ? withNote(x, note) : x)) }
+}
+
+/** The notes written on moments so far, the ones used most first. */
+export function notesOnMoments(clips: Record<string, ClipUser>): string[] {
+  const used = new Map<string, { note: string; count: number }>()
+  for (const u of Object.values(clips)) {
+    for (const { note } of u.marks?.moments ?? []) {
+      if (!note) continue
+      const id = note.toLowerCase()
+      const seen = used.get(id)
+      if (seen) seen.count++
+      else used.set(id, { note, count: 1 })
+    }
+  }
+  return [...used.values()]
+    .sort((a, b) => b.count - a.count || a.note.localeCompare(b.note))
+    .map((x) => x.note)
+}
+
+/** The earlier notes to offer for what is typed, those that start with it first. */
+export function matchingNotes(notes: string[], typed: string, max = 6): string[] {
+  const q = typed.trim().toLowerCase()
+  const found = notes.filter((n) => n.toLowerCase().includes(q) && n.toLowerCase() !== q)
+  const starts = found.filter((n) => n.toLowerCase().startsWith(q))
+  return [...starts, ...found.filter((n) => !starts.includes(n))].slice(0, max)
 }
 
 function usedTags(m: ClipMarks): Set<string> {
@@ -199,7 +237,8 @@ export function sanitizeMarks(raw: unknown, clipTags: readonly string[]): ClipMa
     }
     // A moment can only have a tag that is on the clip.
     const tagId = typeof x.tagId === 'string' && tags.has(x.tagId) ? x.tagId : null
-    moments.push(withTag({ type: x.type, ms: Math.round(x.ms) }, tagId))
+    const moment = withTag({ type: x.type, ms: Math.round(x.ms) }, tagId)
+    moments.push(withNote(moment, typeof x.note === 'string' ? x.note : ''))
   }
   const marks: ClipMarks = {
     ...(startMs !== undefined ? { startMs } : {}),

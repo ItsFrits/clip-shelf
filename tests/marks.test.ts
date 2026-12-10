@@ -7,16 +7,20 @@ import {
   highlightAt,
   markedPart,
   marksAfterTagChange,
+  matchingNotes,
   mergeClipTags,
   momentCounts,
   moveMark,
   nextUnmarked,
   NO_MARKS,
+  NOTE_MAX,
+  notesOnMoments,
   partLength,
   partTotals,
   removeMark,
   sanitizeClipMarks,
   sanitizeMarks,
+  setMomentNote,
   setMomentTag,
   stepToMark,
   tagsOnMoments,
@@ -179,6 +183,60 @@ describe('marks in a patch', () => {
     expect(tagsPutOn(EMPTY_CLIP_USER, u, { marks })).toEqual(['t'])
     expect(tagsPutOn(u, u, { marks })).toEqual([])
     expect(tagsPutOn(u, u, { addTags: ['a'] })).toEqual(['a'])
+  })
+})
+
+describe('notes on moments', () => {
+  const m = { moments: [highlight(1, 't'), highlight(2)] }
+  const noted = (...notes: string[]): ClipUser =>
+    clip({ marks: { moments: notes.map((note, i) => ({ ...highlight(i), note })) } })
+
+  it('puts a note on a moment and takes it off again', () => {
+    const a = setMomentNote(m, 0, '  pass ')
+    expect(a.moments[0]).toEqual({ ...highlight(1, 't'), note: 'pass' })
+    expect(a.moments[1]).toEqual(highlight(2))
+    expect(setMomentNote(a, 0, '  ').moments[0]).toEqual(highlight(1, 't'))
+    expect(setMomentNote(m, 0, 'x'.repeat(200)).moments[0].note).toHaveLength(NOTE_MAX)
+  })
+
+  it('keeps the note when the tag changes, the goal moves or a tag is deleted', () => {
+    const goal = setMomentNote(toggleGoal(NO_MARKS, 1000), 0, 'shot')
+    expect(toggleGoal(setMomentTag(goal, 0, 't'), 5000).moments).toEqual([
+      { type: 'goal', ms: 5000, tagId: 't', note: 'shot' }
+    ])
+    const u = applyMarks(clip(), setMomentNote(m, 0, 'pass'))
+    expect(mergeClipTags(u, new Set(['t']), null).marks?.moments[0]).toEqual({
+      ...highlight(1),
+      note: 'pass'
+    })
+  })
+
+  it('reads notes from disk and drops what is not text', () => {
+    const raw = {
+      moments: [
+        { type: 'highlight', ms: 1, note: ' pass ' },
+        { type: 'highlight', ms: 2, note: 5 },
+        { type: 'highlight', ms: 3, note: '' }
+      ]
+    }
+    expect(sanitizeMarks(raw, [])?.moments).toEqual([
+      { ...highlight(1), note: 'pass' },
+      highlight(2),
+      highlight(3)
+    ])
+  })
+
+  it('knows the notes used before, the most used first', () => {
+    const clips = { a: noted('shot', 'Pass'), b: noted('pass', 'bump'), c: clip() }
+    expect(notesOnMoments(clips)).toEqual(['Pass', 'bump', 'shot'])
+  })
+
+  it('offers notes that match what is typed, those that start with it first', () => {
+    const notes = ['second pass', 'pass', 'shot', 'passing shot']
+    expect(matchingNotes(notes, 'pa')).toEqual(['pass', 'passing shot', 'second pass'])
+    expect(matchingNotes(notes, 'Pass')).toEqual(['passing shot', 'second pass'])
+    expect(matchingNotes(notes, '', 2)).toEqual(['second pass', 'pass'])
+    expect(matchingNotes(notes, 'zzz')).toEqual([])
   })
 })
 

@@ -94,6 +94,19 @@ describe('the montage file', () => {
     })
   })
 
+  it('gives the note of a moment when it has one', () => {
+    const noted = {
+      a: {
+        ...EMPTY_CLIP_USER,
+        marks: { moments: [{ type: 'highlight' as const, ms: 5, note: 'pass' }] }
+      }
+    }
+    const { montage } = buildMontage({ ...project, order: ['a'] }, noted, tags, file)
+    expect(montage.clips[0].marks.moments).toStrictEqual([
+      { type: 'highlight', ms: 5, note: 'pass' }
+    ])
+  })
+
   it('leaves out a begin or end that is not set', () => {
     const only = { a: { ...EMPTY_CLIP_USER, marks: { endMs: 5, moments: [] } } }
     const { montage } = buildMontage({ ...project, order: ['a'] }, only, tags, file)
