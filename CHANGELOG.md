@@ -4,6 +4,8 @@ All notable changes to Clip Shelf. Newest first.
 
 ## Unreleased
 
+## 0.13.0
+
 ### Added
 - Montage marks. Mark per clip where the part for your montage begins and ends ([ and ]), where the goal is (G) and any highlights (H). They show on the seek bar, where you can drag them, and in a list under it. Your video files are not changed.
 - Tags on moments. A highlight asks for a tag, and Shift+H places one with the same tag as the last time. A clip with five flip resets shows Flip reset ×5.
