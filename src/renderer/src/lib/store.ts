@@ -174,6 +174,8 @@ interface AppState {
   patch: (keys: string[], patch: ClipBulkPatch, undoLabel?: string) => void
   /** Add a tag by name, creating it when it is new. `at` is the place in the tag list, default the end. */
   addTagByName: (keys: string[], name: string, at?: number) => Promise<void>
+  /** The tag with this name, made when it does not exist yet. */
+  ensureTag: (name: string) => Promise<Tag>
   updateTag: (id: string, patch: { name?: string; suggests?: string[] }) => void
   addSuggestion: (tagId: string, name: string) => Promise<void>
   undoLast: () => void
@@ -645,17 +647,21 @@ export const useApp = create<AppState>((set, get) => ({
   addTagByName: async (keys, name, at) => {
     const clean = name.trim()
     if (!clean || keys.length === 0) return
-    let tag = get().user.tags.find((t) => t.name.toLowerCase() === clean.toLowerCase())
-    if (!tag) {
-      tag = await window.api.createTag(clean)
-      const created = tag
-      set((s) => {
-        if (s.user.tags.some((t) => t.id === created.id)) return {}
-        const tags = [...s.user.tags, created]
-        return { user: { ...s.user, tags }, tagById: tagMap(tags) }
-      })
-    }
+    const tag = await get().ensureTag(clean)
     get().patch(keys, { addTags: [tag.id], addTagsAt: at }, `Tag "${tag.name}"`)
+  },
+
+  ensureTag: async (name) => {
+    const clean = name.trim()
+    const existing = get().user.tags.find((t) => t.name.toLowerCase() === clean.toLowerCase())
+    if (existing) return existing
+    const created = await window.api.createTag(clean)
+    set((s) => {
+      if (s.user.tags.some((t) => t.id === created.id)) return {}
+      const tags = [...s.user.tags, created]
+      return { user: { ...s.user, tags }, tagById: tagMap(tags) }
+    })
+    return created
   },
 
   updateTag: (id, patch) => {
@@ -680,16 +686,7 @@ export const useApp = create<AppState>((set, get) => ({
   addSuggestion: async (tagId, name) => {
     const clean = name.trim()
     if (!clean) return
-    let target = get().user.tags.find((t) => t.name.toLowerCase() === clean.toLowerCase())
-    if (!target) {
-      target = await window.api.createTag(clean)
-      const created = target
-      set((s) => {
-        if (s.user.tags.some((t) => t.id === created.id)) return {}
-        const tags = [...s.user.tags, created]
-        return { user: { ...s.user, tags }, tagById: tagMap(tags) }
-      })
-    }
+    const target = await get().ensureTag(clean)
     if (target.id === tagId) return
     const current = get().user.tags.find((t) => t.id === tagId)?.suggests ?? []
     if (current.includes(target.id)) return

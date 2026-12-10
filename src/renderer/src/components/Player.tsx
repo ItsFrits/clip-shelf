@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { effectiveKeymap, formatChord } from '@shared/keymap'
+import { markedPart, momentCounts } from '@shared/marks'
 import { platformText } from '@shared/platform'
 import { clipAfterRemoval, presentClips } from '@shared/playlist'
 import type { Clip, PreparedAudio } from '@shared/types'
@@ -38,6 +39,7 @@ import { useApp, useSettings } from '../lib/store'
 import { KeyHint } from './KeyHint'
 import { Meter } from './Meter'
 import { Stars } from './Stars'
+import { PlayerMarks, SeekMarks } from './PlayerMarks'
 import { PlayerProjects } from './PlayerProjects'
 import { TagInput } from './TagInput'
 import { TagList } from './TagList'
@@ -47,6 +49,14 @@ const SPEEDS = [0.25, 0.5, 1, 1.5, 2]
 const SEEK_STEP = 5
 /** How close (px) the mouse has to be to the side of the video to show the previous or next clip button. */
 const NEAR_PX = 120
+
+/** The part the video has to stay in, when Loop marked part is on and this clip has one. */
+function loopedPart(key: string, videoSeconds: number): { from: number; to: number } | null {
+  const { user } = useApp.getState()
+  if (!user.settings.loopPart || !(videoSeconds > 0)) return null
+  const part = markedPart(user.clips[key]?.marks, videoSeconds * 1000)
+  return part ? { from: part.startMs / 1000, to: (part.endMs ?? 0) / 1000 } : null
+}
 
 /** The player, or a message when the open clip left the library. */
 export function Player(): React.JSX.Element {
@@ -161,6 +171,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
     setPrepared(null)
     setPlaying(false)
     setIndicator(null)
+    setDuration(0)
     video.src = `clip://video/${key}`
     // Loading puts the speed back to the default, so the default has to be the chosen speed too.
     video.defaultPlaybackRate = rate
@@ -206,11 +217,13 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
     mixer?.setMaster(settings.masterVolume, settings.masterMuted)
   }, [mixer, settings.masterVolume, settings.masterMuted])
 
-  // Keep the video loop setting in line with the settings.
+  // Keep the video loop setting in line with the settings. A looped part does its own looping.
+  const partLoops =
+    settings.loopPart && (user.marks?.startMs !== undefined || user.marks?.endMs !== undefined)
   useEffect(() => {
     const v = videoRef.current
-    if (v) v.loop = settings.loop && !settings.autoplayNext
-  }, [settings.loop, settings.autoplayNext, key])
+    if (v) v.loop = settings.loop && !settings.autoplayNext && !partLoops
+  }, [settings.loop, settings.autoplayNext, partLoops, key])
 
   // Progress display, drawn straight into the DOM so it does not re-render the page.
   useEffect(() => {
@@ -225,6 +238,10 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
         if (headRef.current) headRef.current.style.left = `${pct}%`
         if (timeRef.current) timeRef.current.textContent = fmtSeconds(t, true)
         if (frameRef.current) frameRef.current.textContent = `Frame ${Math.round(t * fps)}`
+        // Loop marked part: past the end, or well before the begin, it starts over.
+        const open = useApp.getState().playerKey
+        const part = open && !v.paused && !v.seeking ? loopedPart(open, d) : null
+        if (part && (t >= part.to - 0.01 || t < part.from - 0.3)) v.currentTime = part.from
         // A clip counts as watched once it has been played to the end.
         if (!watchedMarked.current && d > 0 && !v.paused && t >= d - 0.3) {
           watchedMarked.current = true
@@ -473,8 +490,19 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
                 )
               }}
               onPause={() => setPlaying(false)}
-              onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+              onLoadedMetadata={(e) => {
+                setDuration(e.currentTarget.duration)
+                const part = loopedPart(key, e.currentTarget.duration)
+                if (part && part.from > 0) e.currentTarget.currentTime = part.from
+              }}
               onEnded={(e) => {
+                // Looping the marked part wins over playing the next clip.
+                const part = loopedPart(key, e.currentTarget.duration)
+                if (part) {
+                  e.currentTarget.currentTime = part.from
+                  void e.currentTarget.play().catch(() => undefined)
+                  return
+                }
                 if (!settings.autoplayNext) return
                 // Not while a tag or note is being written, or a question is open: the clip would
                 // change under your hands. It plays again instead.
@@ -544,7 +572,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
             )}
           </div>
 
-          <div className="panel">
+          <div className="panel player-controls">
             <div className="timeline-row">
               <span ref={timeRef} className="t">
                 0:00.00
@@ -563,6 +591,12 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
                   <div ref={fillRef} className="fill" />
                 </div>
                 <div ref={headRef} className="head" />
+                <SeekMarks
+                  key={key}
+                  clipKey={key}
+                  durationMs={duration > 0 ? duration * 1000 : (clip.durationMs ?? 0)}
+                  videoRef={videoRef}
+                />
               </div>
               <span className="t muted" style={{ textAlign: 'right' }}>
                 {fmtSeconds(duration || (clip.durationMs ?? 0) / 1000)}
@@ -646,6 +680,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
                 </label>
               </div>
             </div>
+            <PlayerMarks key={key} clipKey={key} videoRef={videoRef} />
             <div className="hints">
               {settings.showKeyHints && (
                 <>
@@ -675,8 +710,8 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
                 </>
               )}
               <span style={{ marginLeft: 'auto' }}>
-                A clip counts as watched when it plays to the end, or when you tag, rate or write a
-                note.
+                A clip counts as watched when it plays to the end, or when you tag, mark, rate or
+                write a note.
               </span>
             </div>
           </div>
@@ -867,6 +902,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
             )}
             <TagList
               tags={tags}
+              counts={momentCounts(user.marks)}
               insertAt={insertAt}
               onReorder={(ids) => patch([key], { set: { tags: ids } }, 'Reorder tags')}
               onRemove={(t) => patch([key], { removeTags: [t.id] }, `Remove tag "${t.name}"`)}
