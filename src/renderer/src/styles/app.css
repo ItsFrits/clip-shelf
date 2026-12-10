@@ -1524,6 +1524,38 @@ textarea.field {
   border: 1px solid var(--border-2);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
 }
+.mk-pop .taginput .menu.inline {
+  max-height: 140px;
+}
+.mk-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mk-notes .pill {
+  border: 1px solid transparent;
+  color: inherit;
+}
+.mk-notes .pill.on {
+  border-color: var(--accent);
+}
+.mk-pop-buttons {
+  display: flex;
+  gap: 8px;
+}
+.mk-pop-buttons .btn {
+  flex: 1;
+  justify-content: center;
+  gap: 8px;
+}
+.mk-item .mk-note {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: italic;
+  color: var(--text);
+}
 .tag-count {
   margin-left: 4px;
   color: var(--text-2);

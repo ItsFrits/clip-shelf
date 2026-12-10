@@ -10,6 +10,7 @@ test.describe.configure({ mode: 'serial' })
 const PROJECT = 'Smoke video'
 const TAG = 'Aerial'
 const MOMENT_TAG = 'Flip reset'
+const MOMENT_NOTE = 'pass'
 
 let fixture: Fixture
 let app: TestApp
@@ -247,7 +248,7 @@ test('rank: comparing two clips gives them their place back', async () => {
   await expect(app.page.getByRole('tab', { name: 'Order (3/3)' })).toBeVisible()
 })
 
-test('marks: a clip gets a begin, an end and a tagged highlight', async () => {
+test('marks: a clip gets a begin, an end and a highlight with a tag and a note', async () => {
   const [a] = fixture.clips
   await button('Projects').click()
   await button('Home').click()
@@ -271,11 +272,14 @@ test('marks: a clip gets a begin, an end and a tagged highlight', async () => {
 
   await seek(1.5)
   await app.page.keyboard.press('h')
-  const field = app.page.getByRole('dialog', { name: 'Tag for this highlight' })
-  await expect(field.getByRole('textbox')).toBeFocused()
+  const popup = app.page.getByRole('dialog', { name: 'Tag and note for this highlight' })
+  await expect(popup.getByPlaceholder('Find or make a tag')).toBeFocused()
   await app.page.keyboard.type(MOMENT_TAG)
+  await app.page.keyboard.press('Tab')
+  await expect(popup.getByRole('textbox', { name: 'Note' })).toBeFocused()
+  await app.page.keyboard.type(MOMENT_NOTE)
   await app.page.keyboard.press('Enter')
-  await expect(field).toBeHidden()
+  await expect(popup).toBeHidden()
   await expect(marks).toHaveText([/^Begin/, new RegExp(`^Highlight.*${MOMENT_TAG}`), /^End/])
   // The tag of the moment is on the clip too.
   await expect(button(`Remove tag ${MOMENT_TAG}`)).toBeVisible()
@@ -292,7 +296,7 @@ test('marks: a clip gets a begin, an end and a tagged highlight', async () => {
   expect(exported.marks).toEqual({
     startMs: 500,
     endMs: 2500,
-    moments: [{ type: 'highlight', ms: 1500, tag: MOMENT_TAG }]
+    moments: [{ type: 'highlight', ms: 1500, tag: MOMENT_TAG, note: MOMENT_NOTE }]
   })
 })
 

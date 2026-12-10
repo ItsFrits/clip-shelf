@@ -22,6 +22,8 @@ interface Props {
   onEmptyEnter?: () => void
   /** Enter on an empty field takes the first tag of the list. */
   pickFirst?: boolean
+  /** Told which tag name Enter would take right now, or null for none. */
+  onChoice?: (name: string | null) => void
   /** Called for Esc instead of just leaving the field. */
   onEscape?: () => void
   /** The list is part of the popup the field is in, and stays open. */
@@ -40,6 +42,7 @@ export function TagInput({
   first,
   onEmptyEnter,
   pickFirst,
+  onChoice,
   onEscape,
   inline
 }: Props): React.JSX.Element {
@@ -90,6 +93,15 @@ export function TagInput({
       : exactIndex
   // Whether Enter takes the highlighted option right now.
   const takes = clean !== '' || (!!onEmptyEnter && !none && count > 0)
+
+  const wouldTake = takes
+    ? chosen < options.length
+      ? (options[chosen]?.name ?? null)
+      : clean
+    : null
+  useEffect(() => {
+    onChoice?.(wouldTake)
+  }, [wouldTake, onChoice])
 
   // Keep the highlighted option in sight, the list scrolls when it is long.
   useEffect(() => {

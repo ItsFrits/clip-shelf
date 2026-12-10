@@ -8,6 +8,7 @@ import {
   moveMark,
   NO_MARKS,
   removeMark,
+  setMomentNote,
   setMomentTag,
   stepToMark,
   tagsOnMoments,
@@ -20,7 +21,7 @@ import { fmtSeconds } from '../lib/format'
 import { registerPlayerAction } from '../lib/hotkeys'
 import { useApp, useSettings } from '../lib/store'
 import { KeyHint } from './KeyHint'
-import { TagInput } from './TagInput'
+import { MomentPopup } from './MomentPopup'
 
 type Kind = 'start' | 'end' | Moment['type']
 
@@ -40,6 +41,7 @@ interface Item {
   ms: number
   ref: MarkRef
   tagId?: string
+  note?: string
 }
 
 /** Every mark of a clip, in the order they happen. */
@@ -53,7 +55,8 @@ function markItems(m: ClipMarks): Item[] {
       kind: x.type,
       ms: x.ms,
       ref: { kind: 'moment', index },
-      tagId: x.tagId
+      tagId: x.tagId,
+      note: x.note
     })
   )
   if (m.endMs !== undefined)
@@ -204,7 +207,9 @@ export function SeekMarks({
             key={item.id}
             className={(edge ? 'mk-edge ' : 'mk-tick ') + item.kind}
             style={{ left: `${percent(at(item))}%` }}
-            data-tip={[KIND_LABEL[item.kind], tag, time(at(item))].filter(Boolean).join(' · ')}
+            data-tip={[KIND_LABEL[item.kind], tag, item.note, time(at(item))]
+              .filter(Boolean)
+              .join(' · ')}
             {...handlers(item)}
           >
             {!edge && <Shape kind={item.kind} />}
@@ -215,7 +220,7 @@ export function SeekMarks({
   )
 }
 
-/** The tag field that is open: for which moment, and what happens when it closes. */
+/** The popup that is open: for which moment, and what happens when it closes. */
 interface Field {
   type: Moment['type']
   ms: number
@@ -231,8 +236,8 @@ interface Field {
 }
 
 /**
- * The buttons that mark the open clip, the list of its marks and the tag field for a moment. Also
- * takes care of the keys for all of it.
+ * The buttons that mark the open clip, the list of its marks and the popup for the tag and note of a
+ * moment. Also takes care of the keys for all of it.
  */
 export function PlayerMarks({
   clipKey,
@@ -312,8 +317,8 @@ export function PlayerMarks({
     if (f.opener?.isConnected) f.opener.focus()
   }
 
-  /** Put a tag on the moment of the open field, or none. */
-  const choose = async (name: string | null): Promise<void> => {
+  /** Put the tag and note of the open popup on its moment. */
+  const finish = async (name: string | null, note: string): Promise<void> => {
     const f = field
     if (!f) return
     close(f)
@@ -322,12 +327,11 @@ export function PlayerMarks({
     const index = m.moments.findIndex((x) => x.type === f.type && x.ms === f.ms)
     if (index < 0) return
     if (tag) updateSettings({ lastMomentTagId: tag.id })
-    if ((m.moments[index].tagId ?? null) === (tag?.id ?? null)) return
-    // For a new highlight, one Undo takes away the highlight and its tag together.
-    save(
-      setMomentTag(m, index, tag?.id ?? null),
-      f.isNew ? undefined : tag ? `Tag "${tag.name}" on ${f.type}` : `Remove tag from ${f.type}`
-    )
+    const next = setMomentNote(setMomentTag(m, index, tag?.id ?? null), index, note)
+    const [before, after] = [m.moments[index], next.moments[index]]
+    if (before.tagId === after.tagId && before.note === after.note) return
+    // For a new highlight, one Undo takes away the highlight with its tag and note.
+    save(next, f.isNew ? undefined : `Change ${f.type}`)
   }
 
   const jump = (ms: number): void => {
@@ -356,7 +360,7 @@ export function PlayerMarks({
     return () => cleanups.forEach((c) => c())
   })
 
-  // A click somewhere else closes the tag field. The highlight stays as it is.
+  // A click somewhere else closes the popup. The highlight stays as it is.
   useEffect(() => {
     if (!field) return
     const onDown = (e: MouseEvent): void => {
@@ -375,11 +379,12 @@ export function PlayerMarks({
     target?.focus()
   })
 
-  // The tags used on moments come first, and the one that is chosen already before those.
-  const fieldTag = field
-    ? marks?.moments.find((x) => x.type === field.type && x.ms === field.ms)?.tagId
+  // The tags used on moments come first, and the one that is chosen already before those. A new
+  // highlight starts with the tag used last, an older moment only with the tag it has.
+  const moment = field
+    ? marks?.moments.find((x) => x.type === field.type && x.ms === field.ms)
     : undefined
-  const chosenId = fieldTag ?? lastTag?.id
+  const chosenId = moment?.tagId ?? (field?.isNew ? lastTag?.id : undefined)
   const open = field !== null
   const first = useMemo(() => {
     if (!open) return []
@@ -476,7 +481,7 @@ export function PlayerMarks({
           {items.map((item, i) => {
             const tag = item.tagId ? tagById.get(item.tagId)?.name : undefined
             const label = KIND_LABEL[item.kind]
-            const moment = item.ref.kind === 'moment'
+            const isMoment = item.ref.kind === 'moment'
             return (
               <span key={item.id} className="mk-item" role="listitem">
                 <button
@@ -489,15 +494,13 @@ export function PlayerMarks({
                   {label}
                   <span className="mono">{time(item.ms)}</span>
                 </button>
-                {moment && (
+                {isMoment && (
                   <button
                     type="button"
-                    className={'mk-tag' + (tag ? '' : ' none')}
-                    aria-label={
-                      tag
-                        ? `Change the tag ${tag} of the ${label.toLowerCase()} at ${time(item.ms)}`
-                        : `Add a tag to the ${label.toLowerCase()} at ${time(item.ms)}`
-                    }
+                    className={'mk-tag' + (tag || item.note ? '' : ' none')}
+                    aria-label={`Tag and note of the ${label.toLowerCase()} at ${time(item.ms)}: ${
+                      [tag, item.note].filter(Boolean).join(', ') || 'none yet'
+                    }`}
                     onClick={(e) =>
                       setField({
                         type: item.kind as Moment['type'],
@@ -508,7 +511,9 @@ export function PlayerMarks({
                       })
                     }
                   >
-                    {tag ?? '+ tag'}
+                    {tag}
+                    {item.note && <span className="mk-note">{item.note}</span>}
+                    {!tag && !item.note && '+ tag or note'}
                   </button>
                 )}
                 <button
@@ -530,44 +535,16 @@ export function PlayerMarks({
       )}
 
       {field && (
-        <div
-          ref={popRef}
-          className="mk-pop"
-          role="dialog"
-          aria-label={`Tag for this ${field.type}`}
-          onKeyDown={(e) => {
-            // Tab goes round inside the popup.
-            if (e.key === 'Tab') {
-              e.preventDefault()
-              const stops = [
-                ...e.currentTarget.querySelectorAll<HTMLElement>('input, button:not([tabindex])')
-              ]
-              const at = stops.indexOf(document.activeElement as HTMLElement)
-              stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus()
-            } else if (e.key === 'Escape') {
-              e.stopPropagation()
-              close(field)
-            }
-          }}
-        >
-          <span className="h-label">
-            Tag for this {field.type} at {time(field.ms)}
-          </span>
-          <TagInput
-            autoFocus
-            inline
-            first={first}
-            pickFirst={!!chosenId}
-            placeholder="Find or make a tag"
-            onAdd={(name) => void choose(name)}
-            onEmptyEnter={() => void choose(null)}
-            onEscape={() => close(field)}
-          />
-          <button type="button" className="btn small" onClick={() => void choose(null)}>
-            No tag
-            {field.isNew && <KeyHint>Esc</KeyHint>}
-          </button>
-        </div>
+        <MomentPopup
+          popRef={popRef}
+          title={`This ${field.type} at ${time(field.ms)}`}
+          label={`Tag and note for this ${field.type}`}
+          first={first}
+          hasTag={!!chosenId}
+          note={moment?.note ?? ''}
+          onDone={(tag, note) => void finish(tag, note)}
+          onCancel={() => close(field)}
+        />
       )}
     </>
   )
