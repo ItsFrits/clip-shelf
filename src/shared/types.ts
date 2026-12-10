@@ -112,8 +112,29 @@ export interface Preset {
   hotkey: string | null
 }
 
+/** A goal or a highlight at one spot in a clip, with one of the normal tags on it if you like. */
+export interface Moment {
+  type: 'goal' | 'highlight'
+  /** Time in ms from the start of the file. */
+  ms: number
+  tagId?: string
+}
+
+/** Where things happen in a clip, for a montage. */
+export interface ClipMarks {
+  /** Begin of the part that has to be in the montage. */
+  startMs?: number
+  /** End of that part. Always after startMs. */
+  endMs?: number
+  /** In the order they happen. At most one goal. */
+  moments: Moment[]
+  /** Tags that are on the clip only because a moment has them. They leave with their last moment. */
+  momentOnlyTags?: string[]
+}
+
 export interface ClipUser {
   tags: string[]
+  marks?: ClipMarks
   /** 0 means not rated. */
   rating: number
   watched: boolean
@@ -191,6 +212,10 @@ export interface Settings {
   activePresetId: string | null
   /** The project that the Add to project key puts clips in. */
   activeProjectId: string | null
+  /** In the player, play only from the begin mark to the end mark, over and over. */
+  loopPart: boolean
+  /** The tag used last on a moment. It is offered first for the next one. */
+  lastMomentTagId: string | null
   /** The publish window: make the project with the unused clips the active one. As you left it. */
   publishActivatesNew: boolean
   /** Rank mode only compares a clip with clips around the same star rating. */
@@ -250,6 +275,8 @@ export interface ClipBulkPatch {
   /** Where in the tag list addTags go. Missing means at the end. */
   addTagsAt?: number
   removeTags?: string[]
+  /** New marks for the clip. Its tags follow what is on the moments. */
+  marks?: ClipMarks
   set?: Partial<ClipUser>
 }
 

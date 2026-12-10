@@ -39,6 +39,7 @@ import {
   applyPatch,
   isDefaultClipUser,
   markTagsUsed,
+  tagsPutOn,
   whatsNewNotice
 } from '@shared/userLogic'
 import { DEFAULT_SETTINGS } from '@shared/userLogic'
@@ -625,15 +626,17 @@ export const useApp = create<AppState>((set, get) => ({
     const { user } = get()
     const before: Record<string, ClipUser> = {}
     const clips = { ...user.clips }
+    const putOn: string[] = []
     for (const k of keys) {
       const cur = user.clips[k] ?? EMPTY_CLIP_USER
       before[k] = cur
       const next = applyPatch(cur, patch)
+      putOn.push(...tagsPutOn(cur, next, patch))
       if (isDefaultClipUser(next)) delete clips[k]
       else clips[k] = next
     }
     set((s) => ({
-      user: { ...s.user, clips, tags: markTagsUsed(s.user.tags, patch.addTags, Date.now()) },
+      user: { ...s.user, clips, tags: markTagsUsed(s.user.tags, putOn, Date.now()) },
       undo: undoLabel ? [...s.undo.slice(-49), { label: undoLabel, before }] : s.undo
     }))
     void window.api.patchClips(keys, patch)
@@ -710,7 +713,8 @@ export const useApp = create<AppState>((set, get) => ({
       groups.set(id, g)
     }
     for (const g of groups.values()) {
-      const patch: ClipBulkPatch = { set: { ...g.value } }
+      // The marks are named even when there were none, or they would stay.
+      const patch: ClipBulkPatch = { set: { ...g.value, marks: g.value.marks } }
       const clips = { ...get().user.clips }
       for (const k of g.keys) {
         if (isDefaultClipUser(g.value)) delete clips[k]
