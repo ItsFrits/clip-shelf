@@ -108,6 +108,9 @@ export function TagInput({
             if (clean === '') return
             choose(chosen)
           } else if (e.key === 'Escape') {
+            // With the list open, Esc only closes the list. The app does not get to see it, or it
+            // would close the clip too.
+            if (open && count > 0) e.stopPropagation()
             setText('')
             setOpen(false)
             ;(e.target as HTMLInputElement).blur()

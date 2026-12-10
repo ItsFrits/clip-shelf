@@ -41,8 +41,19 @@ function Bar(): React.JSX.Element {
     const onDown = (e: MouseEvent): void => {
       if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(null)
     }
+    // Esc closes the popup and keeps the selection.
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      wrap.current?.querySelector<HTMLElement>(`[data-pop="${open}"]`)?.focus()
+      setOpen(null)
+    }
     window.addEventListener('mousedown', onDown)
-    return () => window.removeEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey, true)
+    }
   }, [open])
 
   const keys = [...selected]
@@ -74,7 +85,11 @@ function Bar(): React.JSX.Element {
           Drag to {editor}
         </button>
         <div className="popover-wrap">
-          <button className="btn" onClick={() => setOpen(open === 'tag' ? null : 'tag')}>
+          <button
+            className="btn"
+            data-pop="tag"
+            onClick={() => setOpen(open === 'tag' ? null : 'tag')}
+          >
             <Tag size={16} strokeWidth={1.75} />
             Tag
           </button>
@@ -88,7 +103,11 @@ function Bar(): React.JSX.Element {
           )}
         </div>
         <div className="popover-wrap">
-          <button className="btn" onClick={() => setOpen(open === 'rate' ? null : 'rate')}>
+          <button
+            className="btn"
+            data-pop="rate"
+            onClick={() => setOpen(open === 'rate' ? null : 'rate')}
+          >
             <Star size={16} strokeWidth={1.75} />
             Rate
           </button>
@@ -120,6 +139,7 @@ function Bar(): React.JSX.Element {
           <div className="popover-wrap">
             <button
               className="btn"
+              data-pop="project"
               onClick={() => {
                 setNewName('')
                 setOpen(open === 'project' ? null : 'project')
