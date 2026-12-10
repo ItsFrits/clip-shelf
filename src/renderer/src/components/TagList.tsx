@@ -1,4 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
+import { countedTag } from '@shared/marks'
 import type { Tag } from '@shared/types'
 import { dropIndex, moveItem, sameOrder } from '@shared/tagOrder'
 import { motionMs } from '../lib/motion'
@@ -6,6 +7,8 @@ import { useApp } from '../lib/store'
 
 interface Props {
   tags: Tag[]
+  /** How many moments of the clip have each tag. Shown from two on. */
+  counts?: Map<string, number>
   /** Where the next tag will be inserted, or null for the end. Shown as a small bar. */
   insertAt: number | null
   onReorder: (ids: string[]) => void
@@ -31,6 +34,7 @@ const DRAG_START = 4
  */
 export function TagList({
   tags,
+  counts,
   insertAt,
   onReorder,
   onRemove,
@@ -223,6 +227,9 @@ export function TagList({
                   onKeyDown={(e) => onKeyDown(e, i)}
                 >
                   {t.name}
+                  {(counts?.get(id) ?? 0) > 1 && (
+                    <span className="tag-count">×{counts!.get(id)}</span>
+                  )}
                   <button
                     type="button"
                     aria-label={`Remove tag ${t.name}`}
@@ -261,7 +268,7 @@ export function TagList({
             transform: `translate(${ghost.x}px, ${ghost.y}px) scale(1.06)`
           }}
         >
-          {byId.get(ghost.id)!.name}
+          {countedTag(byId.get(ghost.id)!.name, counts?.get(ghost.id))}
         </div>
       )}
     </>
