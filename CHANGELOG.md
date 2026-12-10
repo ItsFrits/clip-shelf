@@ -7,7 +7,8 @@ All notable changes to Clip Shelf. Newest first.
 ### Added
 - Montage marks. Mark per clip where the part for your montage begins and ends ([ and ]), where the goal is (G) and any highlights (H). They show on the seek bar, where you can drag them, and in a list under it. Your video files are not changed.
 - Tags on moments. A highlight asks for a tag, and Shift+H places one with the same tag as the last time. A clip with five flip resets shows Flip reset ×5.
-- Loop marked part (Shift+O) plays only from begin to end. Ctrl and the left or right arrow jump from mark to mark.
+- Only play marked part (Shift+O) keeps the video between begin and end, also when you skip or drag the bar. Loop and Play next clip automatically then work on that part. Ctrl and the left or right arrow jump from mark to mark.
+- Redo, with Ctrl+Y or Ctrl+Shift+Z, or with the Redo button in the message after Undo.
 - Projects show which clips have marks and how long the marked part is. The Order tab adds those up from the best clip down, and Next without marks takes you through the clips that are left.
 - Export for montage saves a file with the clips of a project and their marks, for a script that puts the montage together.
 - Jump 5 seconds back or forward in the player, with two new buttons or Shift and the left or right arrow.
@@ -15,6 +16,7 @@ All notable changes to Clip Shelf. Newest first.
 - The publish window has a Make the new project active checkbox for the project that gets the clips you did not use.
 
 ### Changed
+- In the player, Space now stops and goes back to where playing started, like in many video editors. Enter pauses and later goes on from there. You can change both under Settings, Hotkeys.
 - Pressing P on a clip that is already in the active project takes it out again. With several clips selected, they are only taken out when all of them are in it.
 - Publishing a project ends it as your active project.
 
