@@ -8,6 +8,8 @@ import {
   Pause,
   Play,
   Repeat,
+  RotateCcw,
+  RotateCw,
   Shuffle,
   StepBack,
   StepForward,
@@ -41,6 +43,8 @@ import { TagInput } from './TagInput'
 import { TagList } from './TagList'
 
 const SPEEDS = [0.25, 0.5, 1, 1.5, 2]
+/** How far the 5 second buttons and keys jump, in seconds. */
+const SEEK_STEP = 5
 /** How close (px) the mouse has to be to the side of the video to show the previous or next clip button. */
 const NEAR_PX = 120
 
@@ -259,6 +263,12 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
     [fps]
   )
 
+  const seekBy = useCallback((seconds: number) => {
+    const v = videoRef.current
+    if (!v || !v.duration) return
+    v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + seconds))
+  }, [])
+
   const changeRate = useCallback((r: number) => {
     setRate(r)
     const v = videoRef.current
@@ -294,6 +304,8 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
       registerPlayerAction('playPause', togglePlay),
       registerPlayerAction('frameBack', () => stepFrame(-1)),
       registerPlayerAction('frameForward', () => stepFrame(1)),
+      registerPlayerAction('seekBack', () => seekBy(-SEEK_STEP)),
+      registerPlayerAction('seekForward', () => seekBy(SEEK_STEP)),
       registerPlayerAction('speedDown', () => stepSpeed(-1)),
       registerPlayerAction('speedUp', () => stepSpeed(1)),
       registerPlayerAction('prevClip', () => stepPlayer(-1)),
@@ -325,7 +337,7 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
       )
     }
     return () => cleanups.forEach((c) => c())
-  }, [togglePlay, stepFrame, stepSpeed, stepPlayer, updateSettings, remove])
+  }, [togglePlay, stepFrame, seekBy, stepSpeed, stepPlayer, updateSettings, remove])
 
   // Seek bar
   const seekFromEvent = (e: React.PointerEvent<HTMLDivElement>): void => {
@@ -558,6 +570,14 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
             </div>
             <div className="transport">
               <button
+                className="btn seek-step"
+                aria-label="5 seconds back"
+                title={`5 seconds back (${chord('seekBack')})`}
+                onClick={() => seekBy(-SEEK_STEP)}
+              >
+                <RotateCcw size={14} />5 s
+              </button>
+              <button
                 className="btn icon"
                 aria-label="Previous frame"
                 title={chord('frameBack')}
@@ -585,6 +605,15 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
                 onClick={() => stepFrame(1)}
               >
                 <StepForward size={16} />
+              </button>
+              <button
+                className="btn seek-step"
+                aria-label="5 seconds forward"
+                title={`5 seconds forward (${chord('seekForward')})`}
+                onClick={() => seekBy(SEEK_STEP)}
+              >
+                5 s
+                <RotateCw size={14} />
               </button>
               <div
                 className="seg"

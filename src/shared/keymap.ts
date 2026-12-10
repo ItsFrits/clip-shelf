@@ -53,6 +53,13 @@ export const ACTIONS: ActionDef[] = [
   { id: 'playPause', label: 'Play / pause', scope: 'player', defaults: ['Space'] },
   { id: 'frameBack', label: 'Previous frame', scope: 'player', defaults: ['ArrowLeft'] },
   { id: 'frameForward', label: 'Next frame', scope: 'player', defaults: ['ArrowRight'] },
+  { id: 'seekBack', label: '5 seconds back', scope: 'player', defaults: ['Shift+ArrowLeft'] },
+  {
+    id: 'seekForward',
+    label: '5 seconds forward',
+    scope: 'player',
+    defaults: ['Shift+ArrowRight']
+  },
   { id: 'speedDown', label: 'Slower', scope: 'player', defaults: ['J'] },
   { id: 'speedUp', label: 'Faster', scope: 'player', defaults: ['L'] },
   { id: 'prevClip', label: 'Previous clip', scope: 'player', defaults: ['PageUp'] },

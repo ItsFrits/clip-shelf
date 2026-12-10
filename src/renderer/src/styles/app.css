@@ -1246,6 +1246,12 @@ textarea.field {
   align-items: center;
   gap: 10px;
 }
+.btn.seek-step {
+  gap: 5px;
+  padding-inline: 9px;
+  font-size: 13px;
+  white-space: nowrap;
+}
 .hints {
   display: flex;
   flex-wrap: wrap;
