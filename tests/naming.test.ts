@@ -7,7 +7,7 @@ import {
 } from '../src/main/lib/naming'
 import { parseRange } from '../src/main/lib/serve'
 import { applyPatch, clipStatus, EMPTY_CLIP_USER } from '../src/shared/userLogic'
-import { chordFromEvent, effectiveKeymap, findConflict } from '../src/shared/keymap'
+import { ACTIONS, chordFromEvent, effectiveKeymap, findConflict } from '../src/shared/keymap'
 
 const d = (y: number, mo: number, da: number, h: number, mi: number, s = 0): number =>
   new Date(y, mo - 1, da, h, mi, s).getTime()
@@ -104,5 +104,31 @@ describe('keymap', () => {
     const map = effectiveKeymap({})
     expect(findConflict(map, 'R', 'playPause')).toBe('random')
     expect(findConflict(map, 'F9', 'playPause')).toBeNull()
+  })
+
+  it('reads a symbol typed with AltGr as just that symbol', () => {
+    // Windows reports AltGr as Ctrl and Alt together.
+    const press = (key: string, altGraph: boolean): string | null =>
+      chordFromEvent({
+        key,
+        ctrlKey: true,
+        metaKey: false,
+        altKey: true,
+        shiftKey: false,
+        getModifierState: (k) => k === 'AltGraph' && altGraph
+      })
+    expect(press('[', true)).toBe('[')
+    expect(press(']', true)).toBe(']')
+    // A real Ctrl+Alt, and AltGr with a letter or digit, stay as they are.
+    expect(press('[', false)).toBe('Ctrl+Alt+[')
+    expect(press('e', true)).toBe('Ctrl+Alt+E')
+    expect(press('5', true)).toBe('Ctrl+Alt+5')
+  })
+
+  it('has no two actions on the same key where they can clash', () => {
+    const map = effectiveKeymap({})
+    for (const a of ACTIONS) {
+      for (const chord of a.defaults) expect(findConflict(map, chord, a.id)).toBeNull()
+    }
   })
 })

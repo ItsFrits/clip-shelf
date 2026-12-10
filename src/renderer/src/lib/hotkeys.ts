@@ -153,8 +153,11 @@ export function useHotkeys(): void {
       const chord = chordFromEvent(e)
       if (!chord) return
       const typing = isTyping(e.target)
-      const hasMod = e.ctrlKey || e.metaKey || e.altKey
+      // Read from the chord, so a symbol typed with AltGr counts as typing.
+      const hasMod = /^(Ctrl|Alt)\+./.test(chord)
       if (typing && !hasMod && chord !== 'Escape') return
+      // In a text field these jump from word to word.
+      if (typing && /^Ctrl\+(Shift\+)?Arrow/.test(chord)) return
       const map = effectiveKeymap(s.user.settings.keymap)
       if (rankHandler) {
         const id = rankAction(map, chord)

@@ -60,6 +60,19 @@ export const ACTIONS: ActionDef[] = [
     scope: 'player',
     defaults: ['Shift+ArrowRight']
   },
+  { id: 'markStart', label: 'Mark the begin', scope: 'player', defaults: ['['] },
+  { id: 'markEnd', label: 'Mark the end', scope: 'player', defaults: [']'] },
+  { id: 'markGoal', label: 'Mark the goal', scope: 'player', defaults: ['G'] },
+  { id: 'markHighlight', label: 'Mark a highlight', scope: 'player', defaults: ['H'] },
+  {
+    id: 'markHighlightAgain',
+    label: 'Mark a highlight with the same tag as the last one',
+    scope: 'player',
+    defaults: ['Shift+H']
+  },
+  { id: 'prevMark', label: 'Previous mark', scope: 'player', defaults: ['Ctrl+ArrowLeft'] },
+  { id: 'nextMark', label: 'Next mark', scope: 'player', defaults: ['Ctrl+ArrowRight'] },
+  { id: 'toggleLoopPart', label: 'Loop the marked part', scope: 'player', defaults: ['Shift+O'] },
   { id: 'speedDown', label: 'Slower', scope: 'player', defaults: ['J'] },
   { id: 'speedUp', label: 'Faster', scope: 'player', defaults: ['L'] },
   { id: 'prevClip', label: 'Previous clip', scope: 'player', defaults: ['PageUp'] },
@@ -120,13 +133,17 @@ export function chordFromEvent(e: {
   metaKey: boolean
   altKey: boolean
   shiftKey: boolean
+  getModifierState?: (key: string) => boolean
 }): string | null {
-  if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return null
+  if (['Control', 'Shift', 'Alt', 'Meta', 'AltGraph'].includes(e.key)) return null
   let key = KEY_ALIASES[e.key] ?? e.key
   if (key.length === 1) key = key.toUpperCase()
+  // On many keyboards AltGr is needed to type a symbol such as [ or ]. Windows reports it as Ctrl
+  // and Alt, but the symbol is all that was meant.
+  const altGr = key.length === 1 && !/[\p{L}\p{N}]/u.test(key) && !!e.getModifierState?.('AltGraph')
   const parts: string[] = []
-  if (e.ctrlKey || e.metaKey) parts.push('Ctrl')
-  if (e.altKey) parts.push('Alt')
+  if ((e.ctrlKey || e.metaKey) && !altGr) parts.push('Ctrl')
+  if (e.altKey && !altGr) parts.push('Alt')
   // Shift is part of the character for symbols, so only keep it for letters, digits and named keys.
   if (e.shiftKey && (key.length > 1 || /[A-Z0-9]/.test(key))) parts.push('Shift')
   parts.push(key)
