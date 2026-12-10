@@ -7,6 +7,7 @@ All notable changes to Clip Shelf. Newest first.
 ### Added
 - Montage marks. Mark per clip where the part for your montage begins and ends ([ and ]), where the goal is (G) and any highlights (H). They show on the seek bar, where you can drag them, and in a list under it. Your video files are not changed.
 - Tags on moments. A highlight asks for a tag, and Shift+H places one with the same tag as the last time. A clip with five flip resets shows Flip reset ×5.
+- Notes on highlights and goals, like "pass" or "shot", without making a tag for it. Notes you used before are suggested, the search finds them and the montage file has them.
 - Only play marked part (Shift+O) keeps the video between begin and end, also when you skip or drag the bar. Loop and Play next clip automatically then work on that part. Ctrl and the left or right arrow jump from mark to mark.
 - Redo, with Ctrl+Y or Ctrl+Shift+Z, or with the Redo button in the message after Undo.
 - Projects show which clips have marks and how long the marked part is. The Order tab adds those up from the best clip down, and Next without marks takes you through the clips that are left.
