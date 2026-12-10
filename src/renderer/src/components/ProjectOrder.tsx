@@ -4,7 +4,9 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  FileDown,
   Film,
+  Flag,
   GripVertical,
   LayoutGrid,
   ListOrdered,
@@ -14,6 +16,7 @@ import {
   X
 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { hasMarks, partLength, partTotals } from '@shared/marks'
 import {
   markSent,
   orderTimes,
@@ -31,6 +34,7 @@ import { fmtDay, fmtDuration, fmtSeconds, fmtTime, plural } from '../lib/format'
 import { motionMs } from '../lib/motion'
 import { bottomBarRef } from '../lib/bottomBar'
 import { useApp, useSettings } from '../lib/store'
+import { MarkBadge } from './MarkBadge'
 import { ProjectDetails } from './ProjectDetails'
 import { ProjectRank } from './ProjectRank'
 import { SortMenu } from './SortMenu'
@@ -179,6 +183,7 @@ function TodoCard({
         <span>
           {fmtDay(clip.date)}, {fmtTime(clip.date)}
         </span>
+        <MarkBadge clip={clip} />
         {rating > 0 && (
           <span className="rating-mini">
             <Star size={13} fill="currentColor" strokeWidth={0} />
@@ -197,6 +202,7 @@ function OrderRow({
   clipKey,
   clip,
   start,
+  upTo,
   picked,
   sent,
   editor,
@@ -214,6 +220,11 @@ function OrderRow({
   clip: Clip | undefined
   /** Where the clip starts in the video, or null when it is left out of the video. */
   start: number | null
+  /**
+   * The marked parts added up to and including this clip, or null when it does not count. Missing
+   * while no clip of the video has a marked part.
+   */
+  upTo: number | null | undefined
   picked: boolean
   sent: boolean
   editor: string
@@ -296,6 +307,7 @@ function OrderRow({
                 {fmtDay(clip.date)}, {fmtTime(clip.date)}
               </b>
               <span className="muted">{fmtDuration(clip.durationMs)}</span>
+              <MarkBadge clip={clip} />
               {sent && (
                 <span
                   className="ord-sent"
@@ -322,12 +334,27 @@ function OrderRow({
           </>
         )}
       </div>
-      <span
-        className="ord-start mono"
-        title={start === null ? 'Left out of the video' : 'Where this clip starts in the video'}
-      >
-        {start === null ? '–' : fmtSeconds(start / 1000)}
-      </span>
+      {upTo === undefined ? (
+        <span
+          className="ord-start mono"
+          title={start === null ? 'Left out of the video' : 'Where this clip starts in the video'}
+        >
+          {start === null ? '–' : fmtSeconds(start / 1000)}
+        </span>
+      ) : (
+        <span
+          className="ord-start mono marked"
+          title={
+            start === null
+              ? 'Left out of the video'
+              : upTo === null
+                ? 'No begin or end marked, so it does not count'
+                : 'The marked parts added up, up to and including this clip'
+          }
+        >
+          {upTo === null ? '–' : totalLength(upTo)}
+        </span>
+      )}
       <div className="ord-arrows">
         <button
           type="button"
@@ -408,6 +435,9 @@ export function ProjectOrder({ project }: { project: Project }): React.JSX.Eleme
   const setPicks = useApp((s) => s.setProjectPicks)
   const startDrag = useApp((s) => s.startDrag)
   const setCapturing = useApp((s) => s.setCapturing)
+  const userClips = useApp((s) => s.user.clips)
+  const openUnmarked = useApp((s) => s.openUnmarked)
+  const exportMontage = useApp((s) => s.exportMontage)
   const settings = useSettings()
   const editor = settings.editorName.trim() || 'editor'
   const [atText, setAtText] = useState('')
@@ -474,6 +504,20 @@ export function ProjectOrder({ project }: { project: Project }): React.JSX.Eleme
     [playList, project.skipped]
   )
   const newKeys = useMemo(() => videoKeys.filter((k) => !sentSet.has(k)), [videoKeys, sentSet])
+  // The marked parts of the clips in the video, added up from the best clip down.
+  const parts = useMemo(
+    () =>
+      partTotals(
+        videoOrder.filter((k) => clips.has(k)),
+        (k) => partLength(userClips[k]?.marks, clips.get(k)?.durationMs)
+      ),
+    [videoOrder, clips, userClips]
+  )
+  const anyPart = parts.upTo.size > 0
+  const unmarked = useMemo(
+    () => videoKeys.filter((k) => !hasMarks(userClips[k]?.marks)).length,
+    [videoKeys, userClips]
+  )
   // After everything went to the editor, the button drags all of it again.
   const dragKeys = newKeys.length > 0 ? newKeys : videoKeys
   const picks = (): Picks => ({ skipped: project.skipped, sent: project.sent })
@@ -848,6 +892,28 @@ export function ProjectOrder({ project }: { project: Project }): React.JSX.Eleme
           <div className="lib-tools">
             <button
               className="btn"
+              disabled={unmarked === 0}
+              data-tip={
+                unmarked > 0
+                  ? `Open the first clip of the video without marks (${unmarked} to go)`
+                  : 'Every clip in the video has marks'
+              }
+              onClick={() => openUnmarked(project.id)}
+            >
+              <Flag size={16} />
+              Next without marks
+            </button>
+            <button
+              className="btn"
+              disabled={videoKeys.length === 0}
+              data-tip="Save a file with the clips of the video and their marks, for a montage script"
+              onClick={() => void exportMontage(project.id)}
+            >
+              <FileDown size={16} />
+              Export for montage
+            </button>
+            <button
+              className="btn"
               disabled={base.length < 2}
               title="Turn the order around, for example after sorting from worst to best"
               onClick={() => setOrder(project.id, reverseOrder(base), 'Turned the order around.')}
@@ -979,9 +1045,12 @@ export function ProjectOrder({ project }: { project: Project }): React.JSX.Eleme
               <div className="ord-pickbar">
                 <span className="ord-pick-count">
                   <b>{videoKeys.length}</b> of {here.length} in the video
-                  {videoKeys.length > 0 && times.totalMs > 0
-                    ? ` · ${totalLength(times.totalMs)}`
-                    : ''}
+                  {anyPart
+                    ? ` · ${totalLength(parts.totalMs)} marked` +
+                      (parts.without > 0 ? ` (${parts.without} without begin and end)` : '')
+                    : videoKeys.length > 0 && times.totalMs > 0
+                      ? ` · ${totalLength(times.totalMs)}`
+                      : ''}
                   {project.sent.length > 0 ? ` · ${project.sent.length} in ${editor}` : ''}
                 </span>
                 <div className="ord-pick-tools">
@@ -1062,6 +1131,7 @@ export function ProjectOrder({ project }: { project: Project }): React.JSX.Eleme
                     clipKey={r.key}
                     clip={clips.get(r.key)}
                     start={startOf.get(r.key) ?? null}
+                    upTo={anyPart ? (parts.upTo.get(r.key) ?? null) : undefined}
                     picked={!skipped.has(r.key)}
                     sent={sentSet.has(r.key)}
                     editor={editor}

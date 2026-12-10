@@ -11,7 +11,16 @@ import type {
   Tag,
   TrashResult
 } from './types'
-import type { PublishPlan } from './projects'
+import type { ProjectPlaces, PublishPlan } from './projects'
+
+export interface MontageExport {
+  /** Clips in the file. */
+  clips: number
+  /** Clips of the project that were left out because they have no place in the order. */
+  unplaced: number
+  /** Clips that were left out because their file cannot be reached. */
+  unreachable: number
+}
 
 /** Everything the renderer can ask the main process to do. */
 export interface ClipShelfApi {
@@ -39,6 +48,8 @@ export interface ClipShelfApi {
   duplicateProject(id: string): Promise<Project | null>
   addToProject(id: string, keys: string[]): Promise<void>
   removeFromProject(id: string, keys: string[]): Promise<void>
+  /** Undo taking clips out: they go back to where they were in the project and its order. */
+  restoreToProject(id: string, before: ProjectPlaces, keys: string[]): Promise<void>
   /** Set the order of a project: the clips that have a place, first to last. */
   setProjectOrder(id: string, order: string[]): Promise<void>
   setProjectPicks(id: string, skipped: string[], sent: string[]): Promise<void>
@@ -48,6 +59,11 @@ export interface ClipShelfApi {
   ): Promise<void>
   /** Mark a project as published. Gives the id of the new project when unused clips moved to one. */
   publishProject(id: string, plan: PublishPlan): Promise<string | null>
+  /**
+   * Save the montage file of a project, where the user wants it. Gives null when cancelled. When no
+   * clip can go in the file, nothing is asked or saved and `clips` is 0.
+   */
+  exportMontage(id: string): Promise<MontageExport | null>
   /** Open a link of a project in the browser. Only http and https links are opened. */
   openLink(url: string): Promise<void>
 
@@ -97,10 +113,12 @@ export const INVOKE_METHODS = [
   'duplicateProject',
   'addToProject',
   'removeFromProject',
+  'restoreToProject',
   'setProjectOrder',
   'setProjectPicks',
   'updateProject',
   'publishProject',
+  'exportMontage',
   'openLink',
   'prepareAudio',
   'showInFolder',

@@ -1,5 +1,5 @@
-import { Check, Film, Play, Star, Undo2, X } from 'lucide-react'
-import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { Check, Film, Play, Star, Undo2, Volume2, VolumeX, X } from 'lucide-react'
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { effectiveKeymap, formatChord } from '@shared/keymap'
 import {
   answerRank,
@@ -55,6 +55,9 @@ function RankClip({
   const [playing, setPlaying] = useState(false)
   const [duration, setDuration] = useState(0)
   const [failed, setFailed] = useState(false)
+  const mixerRef = useRef<Mixer | null>(null)
+  const volume = useApp((s) => s.user.settings.masterVolume)
+  const muted = useApp((s) => s.user.settings.masterMuted)
 
   // The video with a mixer for its tracks, at the volumes the player uses for this clip.
   useEffect(() => {
@@ -62,7 +65,9 @@ function RankClip({
     if (!v) return
     let gone = false
     const mixer = new Mixer(v)
-    mixer.setMaster(useApp.getState().user.settings.masterVolume)
+    const st = useApp.getState().user.settings
+    mixer.setMaster(st.masterVolume, st.masterMuted)
+    mixerRef.current = mixer
     v.src = `clip://video/${clipKey}`
     window.api
       .prepareAudio(clipKey)
@@ -86,6 +91,7 @@ function RankClip({
     // Let go of the files when the clip leaves the screen.
     return () => {
       gone = true
+      mixerRef.current = null
       mixer.destroy()
       v.pause()
       v.removeAttribute('src')
@@ -97,6 +103,10 @@ function RankClip({
     const v = videoRef.current
     if (v) v.muted = !ready
   }, [ready])
+
+  useEffect(() => {
+    mixerRef.current?.setMaster(volume, muted)
+  }, [volume, muted])
 
   // The progress bar, drawn straight into the DOM so it does not re-render the screen.
   useEffect(() => {
@@ -301,6 +311,12 @@ export function ProjectRank({
     for (const t of s.toasts) if (!t.sticky) s.dismissToast(t.id)
   }, [])
 
+  // The same switch as Mute everything in the player, so it is remembered.
+  const toggleSound = useCallback(
+    () => updateSettings({ masterMuted: !useApp.getState().user.settings.masterMuted }),
+    [updateSettings]
+  )
+
   useEffect(
     () =>
       registerRankMode((id) => {
@@ -316,8 +332,9 @@ export function ProjectRank({
         else if (id === 'rankRightBack') rightVideo.current?.jump(-1)
         else if (id === 'rankRightPlay') rightVideo.current?.toggle()
         else if (id === 'rankRightForward') rightVideo.current?.jump(1)
+        else if (id === 'rankMute') toggleSound()
       }),
-    [onClose]
+    [onClose, toggleSound]
   )
 
   const hint = (id: string): React.JSX.Element | null => {
@@ -392,6 +409,17 @@ export function ProjectRank({
             }}
           />
         </label>
+        <button
+          type="button"
+          className="btn"
+          aria-pressed={settings.masterMuted}
+          data-tip="Also the Mute everything switch of the player"
+          onClick={toggleSound}
+        >
+          {settings.masterMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          {settings.masterMuted ? 'Sound off' : 'Sound on'}
+          {hint('rankMute')}
+        </button>
         <button
           type="button"
           className="btn"

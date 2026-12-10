@@ -73,7 +73,7 @@ function ProjectCard({
             {active && (
               <span
                 className="proj-active"
-                title="The active project. The P key adds the open or selected clips to it."
+                title="The active project. The P key adds the open or selected clips to it, or takes them out."
               >
                 <Pin size={12} /> Active
               </span>

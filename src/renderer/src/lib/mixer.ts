@@ -131,6 +131,7 @@ export class Mixer {
       audio.crossOrigin = 'anonymous'
       audio.preload = 'auto'
       audio.src = t.url
+      audio.defaultPlaybackRate = this.video.playbackRate
       audio.playbackRate = this.video.playbackRate
       const source = this.ctx.createMediaElementSource(audio)
       const nodes = this.makeNodes()

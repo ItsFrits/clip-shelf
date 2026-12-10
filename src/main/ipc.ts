@@ -1,7 +1,9 @@
 import { BrowserWindow, app, dialog, ipcMain, nativeImage, shell } from 'electron'
-import { existsSync, readFileSync } from 'fs'
+import { existsSync, readFileSync, writeFileSync } from 'fs'
 import icon from '../../resources/icon.png?asset'
-import { safeUrl, type PublishPlan } from '../shared/projects'
+import type { MontageExport } from '../shared/api'
+import { buildMontage } from '../shared/montage'
+import { safeUrl, type ProjectPlaces, type PublishPlan } from '../shared/projects'
 import type { ApiEventName, ApiEvents, ProjectStatus, Snapshot } from '../shared/types'
 import { TITLE_BAR_HEIGHT, titleBarColors } from '../shared/uiPrefs'
 import { mkdirSync } from 'fs'
@@ -113,6 +115,11 @@ export function registerIpc(ctx: IpcContext): void {
     emit('user:replaced', user.data)
   })
 
+  handle('restoreToProject', (id: string, before: ProjectPlaces, keys: string[]) => {
+    user.restoreToProject(id, before, keys)
+    emit('user:replaced', user.data)
+  })
+
   handle('setProjectOrder', (id, order) => {
     user.setProjectOrder(id, order)
     emit('user:replaced', user.data)
@@ -128,6 +135,39 @@ export function registerIpc(ctx: IpcContext): void {
     const created = user.publishProject(id, plan)
     emit('user:replaced', user.data)
     return created?.id ?? null
+  })
+  handle('exportMontage', async (id: string): Promise<MontageExport | null> => {
+    const project = user.data.projects.find((p) => p.id === id)
+    if (!project) return null
+    const { montage, unplaced, unreachable } = buildMontage(
+      project,
+      user.data.clips,
+      user.data.tags,
+      (key) => {
+        const clip = library.getClip(key)
+        const file = library.primaryPath(key)
+        if (!clip || !file || !existsSync(file)) return null
+        const audio = library.auxPath(key)
+        return {
+          file,
+          audioFile: audio && existsSync(audio) ? audio : null,
+          durationMs: clip.durationMs,
+          fps: clip.fps
+        }
+      }
+    )
+    const result = { clips: montage.clips.length, unplaced, unreachable }
+    if (result.clips === 0) return result
+    const win = getWindow()
+    const opts = {
+      title: 'Export for montage',
+      defaultPath: `${project.name.replace(/[<>:"/\\|?*]/g, '-')} montage.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    }
+    const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+    if (res.canceled || !res.filePath) return null
+    writeFileSync(res.filePath, JSON.stringify(montage, null, 2))
+    return result
   })
   handle('openLink', (url: string) => {
     const safe = safeUrl(String(url))

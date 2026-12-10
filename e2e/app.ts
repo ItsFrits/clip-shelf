@@ -54,6 +54,13 @@ export class TestApp {
     return [...this.windowErrors, ...logged]
   }
 
+  /** A test cannot click the save window of the system, so it is answered up front. */
+  async answerSaveDialog(filePath: string): Promise<void> {
+    await this.app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+    }, filePath)
+  }
+
   /** Keep a screenshot and a trace of a failed step. */
   async saveEvidence(testInfo: TestInfo): Promise<void> {
     const shot = testInfo.outputPath('failure.png')

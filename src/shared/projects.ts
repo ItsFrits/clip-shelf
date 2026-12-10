@@ -176,6 +176,57 @@ export function removeFromProject(projects: Project[], id: string, keys: string[
   )
 }
 
+/** Where the clips of a project are: in the project, in the order and in the picks. */
+export type ProjectPlaces = Pick<Project, 'clipKeys' | 'order' | 'skipped' | 'sent'>
+
+/** Put the clips in `back` in the list again, each after the clip that came before it. */
+function putBack(
+  now: readonly string[],
+  before: readonly string[],
+  back: ReadonlySet<string>
+): string[] {
+  const out = [...now]
+  before.forEach((key, i) => {
+    if (!back.has(key) || out.includes(key)) return
+    let at = 0
+    for (let j = i - 1; j >= 0; j--) {
+      const found = out.indexOf(before[j])
+      if (found >= 0) {
+        at = found + 1
+        break
+      }
+    }
+    out.splice(at, 0, key)
+  })
+  return out
+}
+
+/** Undo taking clips out of a project: they get their old place, also in the order and the picks. */
+export function restoreToProject(
+  projects: Project[],
+  id: string,
+  before: ProjectPlaces,
+  keys: string[]
+): Project[] {
+  const back = new Set(keys)
+  return projects.map((p) => {
+    if (p.id !== id) return p
+    const clipKeys = putBack(p.clipKeys, before.clipKeys, back)
+    const order = cleanOrder(putBack(p.order, before.order, back), clipKeys)
+    const again = (list: string[]): string[] => list.filter((k) => back.has(k))
+    return {
+      ...p,
+      clipKeys,
+      order,
+      ...cleanPicks(
+        order,
+        [...p.skipped, ...again(before.skipped)],
+        [...p.sent, ...again(before.sent)]
+      )
+    }
+  })
+}
+
 /** A link that is safe to open in the browser: only http and https, and a missing scheme becomes https. */
 export function safeUrl(raw: string): string | null {
   const t = raw.trim()
@@ -224,6 +275,22 @@ export interface PublishPlan {
   /** The name of the new project when the unused clips move. */
   newName: string
   link: string
+  /** Make that new project the active one. */
+  activateNew?: boolean
+}
+
+/**
+ * The active project after one is published. A video that is out no longer collects clips, so the
+ * published project stops being active. The new project takes over when asked.
+ */
+export function activeAfterPublish(
+  activeId: string | null,
+  publishedId: string,
+  created: Project | null,
+  activateNew: boolean
+): string | null {
+  if (activateNew && created) return created.id
+  return activeId === publishedId ? null : activeId
 }
 
 /**

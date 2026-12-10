@@ -178,7 +178,14 @@ export function filterClips(clips: Iterable<Clip>, ctx: FilterContext, f: Filter
       if (f.tagMode === 'all' ? !f.tagIds.every(has) : !f.tagIds.some(has)) continue
     }
     if (tokens.length > 0) {
-      const hay = [c.name, u.note, ...u.tags.map((t) => tagName.get(t) ?? ''), ...c.hints]
+      const onMoments = u.marks?.moments.map((m) => m.note ?? '') ?? []
+      const hay = [
+        c.name,
+        u.note,
+        ...onMoments,
+        ...u.tags.map((t) => tagName.get(t) ?? ''),
+        ...c.hints
+      ]
         .join(' ')
         .toLowerCase()
       if (!tokens.every((t) => hay.includes(t))) continue

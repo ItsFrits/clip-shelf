@@ -1,11 +1,13 @@
 import { Check, Film, Star } from 'lucide-react'
 import { memo } from 'react'
 import type { Clip } from '@shared/types'
+import { countedTag, momentCounts } from '@shared/marks'
 import { projectsLabel } from '@shared/projects'
 import { clipStatus, EMPTY_CLIP_USER } from '@shared/userLogic'
 import { STATUS_COLOR, STATUS_LABEL } from '../lib/filter'
 import { fmtBytes, fmtDay, fmtDuration, fmtTime } from '../lib/format'
 import { useApp } from '../lib/store'
+import { MarkBadge } from './MarkBadge'
 import { TagPills } from './TagPills'
 
 interface Props {
@@ -34,6 +36,8 @@ function ClipCardBase({ clip, showDate }: Props): React.JSX.Element {
     return p ? p.order.indexOf(clip.key) + 1 : 0
   })
 
+  const inProject = useApp((s) => s.projectId !== null)
+
   // For a used clip, the tooltip on its status names the projects it is in.
   const projectNames = useApp((s) => (user.used ? projectsLabel(s.user.projects, clip.key) : ''))
 
@@ -42,8 +46,10 @@ function ClipCardBase({ clip, showDate }: Props): React.JSX.Element {
   const sortedOnSize = useApp((s) => s.user.settings.sortRules.some((r) => r.field === 'size'))
 
   const status = clipStatus(user)
-  const tags = user.tags.map((id) => tagById.get(id)?.name).filter((n): n is string => !!n)
-  const tagNamesLower = tags.map((t) => t.toLowerCase())
+  const counts = momentCounts(user.marks)
+  const known = user.tags.flatMap((id) => tagById.get(id) ?? [])
+  const tags = known.map((t) => countedTag(t.name, counts.get(t.id)))
+  const tagNamesLower = known.map((t) => t.name.toLowerCase())
   const suggestion = clip.hints.find(
     (h) => !user.ignoredHints.includes(h) && !tagNamesLower.includes(h.toLowerCase())
   )
@@ -121,6 +127,7 @@ function ClipCardBase({ clip, showDate }: Props): React.JSX.Element {
             <span className="dot" style={{ background: STATUS_COLOR[status] }} />
             {STATUS_LABEL[status]}
           </span>
+          {inProject && <MarkBadge clip={clip} />}
         </div>
         {user.rating > 0 && (
           <span className="rating-mini">

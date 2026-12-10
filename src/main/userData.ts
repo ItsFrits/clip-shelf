@@ -18,10 +18,13 @@ import {
   capitalizeTagName,
   cleanSuggestions,
   isDefaultClipUser,
-  markTagsUsed
+  markTagsUsed,
+  tagsPutOn
 } from '../shared/userLogic'
+import { mergeClipTags, sanitizeClipMarks } from '../shared/marks'
 import { defaultPresets, sanitizePresets } from '../shared/presets'
 import {
+  activeAfterPublish,
   addToProject,
   cleanOrder,
   clearLeftProjects,
@@ -30,9 +33,11 @@ import {
   cleanPicks,
   publishProject,
   updateProject,
+  type ProjectPlaces,
   type PublishPlan,
   removeFromAllProjects,
   removeFromProject,
+  restoreToProject,
   sanitizeProjects,
   syncUsed,
   uniqueProjectName,
@@ -76,6 +81,8 @@ function normalizeSettings(
   if (settings.activePresetId && !settings.presets.some((p) => p.id === settings.activePresetId))
     settings.activePresetId = null
   if (typeof settings.activeProjectId !== 'string') settings.activeProjectId = null
+  if (!settings.lastMomentTagId || !tagIds.includes(settings.lastMomentTagId))
+    settings.lastMomentTagId = null
   return settings
 }
 
@@ -97,7 +104,7 @@ function normalize(raw: unknown, defaults: UserData): UserData {
     tags,
     // A clip counts as used when it is in a project.
     clips: syncUsed(
-      r.clips && typeof r.clips === 'object' ? r.clips : {},
+      sanitizeClipMarks(r.clips && typeof r.clips === 'object' ? r.clips : {}),
       projects,
       EMPTY_CLIP_USER
     ),
@@ -155,12 +162,15 @@ export class UserDataStore {
   // ---- clips
   patchClips(keys: string[], patch: ClipBulkPatch): void {
     this.store.mutate((d) => {
+      const putOn: string[] = []
       for (const key of keys) {
-        const next = applyPatch(d.clips[key] ?? EMPTY_CLIP_USER, patch)
+        const cur = d.clips[key] ?? EMPTY_CLIP_USER
+        const next = applyPatch(cur, patch)
+        putOn.push(...tagsPutOn(cur, next, patch))
         if (isDefaultClipUser(next)) delete d.clips[key]
         else d.clips[key] = next
       }
-      d.tags = markTagsUsed(d.tags, patch.addTags, Date.now())
+      d.tags = markTagsUsed(d.tags, putOn, Date.now())
     })
   }
 
@@ -209,12 +219,13 @@ export class UserDataStore {
     this.store.mutate((d) => {
       for (const key of Object.keys(d.clips)) {
         const u = d.clips[key]
-        if (!u.tags.some((t) => sources.has(t))) continue
-        const tags = u.tags.filter((t) => !sources.has(t))
-        if (targetId && !tags.includes(targetId)) tags.push(targetId)
-        u.tags = tags
-        if (isDefaultClipUser(u)) delete d.clips[key]
+        const next = mergeClipTags(u, sources, targetId)
+        if (next === u) continue
+        if (isDefaultClipUser(next)) delete d.clips[key]
+        else d.clips[key] = next
       }
+      const last = d.settings.lastMomentTagId
+      if (last && sources.has(last)) d.settings = { ...d.settings, lastMomentTagId: targetId }
       // The target counts as used as recently as the most recent of the tags merged into it.
       const latest = Math.max(
         0,
@@ -289,6 +300,12 @@ export class UserDataStore {
     })
   }
 
+  restoreToProject(id: string, before: ProjectPlaces, keys: string[]): void {
+    this.changeProjects((d) => {
+      d.projects = restoreToProject(d.projects, id, before, keys)
+    })
+  }
+
   setProjectOrder(id: string, order: string[]): void {
     this.changeProjects((d) => {
       const p = d.projects.find((x) => x.id === id)
@@ -305,6 +322,8 @@ export class UserDataStore {
   ): void {
     this.changeProjects((d) => {
       d.projects = updateProject(d.projects, id, patch)
+      if (patch.status === 'published' && d.settings.activeProjectId === id)
+        d.settings.activeProjectId = null
     })
   }
 
@@ -315,6 +334,13 @@ export class UserDataStore {
       const res = publishProject(d.projects, id, plan, randomUUID(), Date.now())
       d.projects = res.projects
       created = res.created
+      d.settings.activeProjectId = activeAfterPublish(
+        d.settings.activeProjectId,
+        id,
+        res.created,
+        !!plan.activateNew
+      )
+      if (res.created) d.settings.publishActivatesNew = !!plan.activateNew
     })
     return created
   }

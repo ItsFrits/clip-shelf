@@ -13,6 +13,21 @@ interface Props {
   autoFocus?: boolean
   /** The typed text is thrown away when this changes, for example when another clip is shown. */
   resetKey?: string
+  /** Tag ids that go on top of the list, in this order. */
+  first?: string[]
+  /**
+   * For a field that asks for one tag: Enter on an empty field calls this, unless an option is
+   * chosen with the arrow keys or `pickFirst` is on.
+   */
+  onEmptyEnter?: () => void
+  /** Enter on an empty field takes the first tag of the list. */
+  pickFirst?: boolean
+  /** Told which tag name Enter would take right now, or null for none. */
+  onChoice?: (name: string | null) => void
+  /** Called for Esc instead of just leaving the field. */
+  onEscape?: () => void
+  /** The list is part of the popup the field is in, and stays open. */
+  inline?: boolean
 }
 
 /** Type to find a tag, or create a new one. Enter adds the highlighted tag. */
@@ -23,7 +38,13 @@ export function TagInput({
   inputRef,
   menuUp,
   autoFocus,
-  resetKey
+  resetKey,
+  first,
+  onEmptyEnter,
+  pickFirst,
+  onChoice,
+  onEscape,
+  inline
 }: Props): React.JSX.Element {
   const tags = useApp((s) => s.user.tags)
   const capitalize = useApp((s) => s.user.settings.capitalizeTags)
@@ -47,21 +68,40 @@ export function TagInput({
   const clean = text.trim()
   const options = useMemo(() => {
     const q = clean.toLowerCase()
+    const top = new Map((first ?? []).map((id, i) => [id, i]))
+    const place = (id: string): number => top.get(id) ?? top.size
     return tags
       .filter((t) => !exclude.includes(t.id) && t.name.toLowerCase().includes(q))
       .sort((a, b) => {
         const as = a.name.toLowerCase().startsWith(q) ? 0 : 1
         const bs = b.name.toLowerCase().startsWith(q) ? 0 : 1
-        return as - bs || a.name.localeCompare(b.name)
+        return as - bs || place(a.id) - place(b.id) || a.name.localeCompare(b.name)
       })
       .slice(0, 30)
-  }, [tags, clean, exclude])
+  }, [tags, clean, exclude, first])
   const exact = tags.some((t) => t.name.toLowerCase() === clean.toLowerCase())
   const canCreate = clean !== '' && !exact
   const count = options.length + (canCreate ? 1 : 0)
   // The option Enter will pick. Typing a name that already exists picks that tag, not the first partial match.
   const exactIndex = options.findIndex((t) => t.name.toLowerCase() === clean.toLowerCase())
-  const chosen = moved || exactIndex < 0 ? Math.min(active, Math.max(0, count - 1)) : exactIndex
+  // Enter on this empty field means "no tag", so no option is highlighted.
+  const none = !!onEmptyEnter && !pickFirst && !moved && clean === ''
+  const chosen = none
+    ? -1
+    : moved || exactIndex < 0
+      ? Math.min(active, Math.max(0, count - 1))
+      : exactIndex
+  // Whether Enter takes the highlighted option right now.
+  const takes = clean !== '' || (!!onEmptyEnter && !none && count > 0)
+
+  const wouldTake = takes
+    ? chosen < options.length
+      ? (options[chosen]?.name ?? null)
+      : clean
+    : null
+  useEffect(() => {
+    onChoice?.(wouldTake)
+  }, [wouldTake, onChoice])
 
   // Keep the highlighted option in sight, the list scrolls when it is long.
   useEffect(() => {
@@ -93,7 +133,7 @@ export function TagInput({
           setOpen(true)
         }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onBlur={() => !inline && setTimeout(() => setOpen(false), 120)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {
             e.preventDefault()
@@ -101,25 +141,32 @@ export function TagInput({
             setMoved(true)
           } else if (e.key === 'ArrowUp') {
             e.preventDefault()
-            setActive(stepOption(chosen, -1, count))
+            setActive(chosen < 0 ? Math.max(0, count - 1) : stepOption(chosen, -1, count))
             setMoved(true)
           } else if (e.key === 'Enter') {
             e.preventDefault()
-            if (clean === '') return
-            choose(chosen)
+            if (takes) choose(chosen)
+            else onEmptyEnter?.()
+          } else if (e.key === 'Escape' && onEscape) {
+            e.stopPropagation()
+            onEscape()
           } else if (e.key === 'Escape') {
+            // With the list open, Esc only closes the list. The app does not get to see it, or it
+            // would close the clip too.
+            if (open && count > 0) e.stopPropagation()
             setText('')
             setOpen(false)
             ;(e.target as HTMLInputElement).blur()
           }
         }}
       />
-      {open && count > 0 && (
-        <div ref={menuRef} className={'menu' + (menuUp ? ' up' : '')}>
+      {(open || inline) && count > 0 && (
+        <div ref={menuRef} className={'menu' + (menuUp ? ' up' : '') + (inline ? ' inline' : '')}>
           {options.map((t, i) => (
             <button
               key={t.id}
               type="button"
+              tabIndex={inline ? -1 : undefined}
               className={'opt' + (i === chosen ? ' active' : '')}
               onMouseDown={(e) => {
                 e.preventDefault()
@@ -127,12 +174,13 @@ export function TagInput({
               }}
             >
               <span>{t.name}</span>
-              {i === chosen && clean !== '' && <KeyHint>Enter</KeyHint>}
+              {i === chosen && takes && <KeyHint>Enter</KeyHint>}
             </button>
           ))}
           {canCreate && (
             <button
               type="button"
+              tabIndex={inline ? -1 : undefined}
               className={'opt' + (options.length === chosen ? ' active' : '')}
               onMouseDown={(e) => {
                 e.preventDefault()

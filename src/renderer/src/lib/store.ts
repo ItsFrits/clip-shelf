@@ -13,9 +13,12 @@ import type {
   UpdateStatus,
   UserData
 } from '@shared/types'
+import type { MontageExport } from '@shared/api'
+import { hasMarks, nextUnmarked } from '@shared/marks'
 import {
   cleanOrder,
   cleanPicks,
+  pickedKeys,
   sortByOrder,
   updateProject,
   type Picks,
@@ -39,6 +42,7 @@ import {
   applyPatch,
   isDefaultClipUser,
   markTagsUsed,
+  tagsPutOn,
   whatsNewNotice
 } from '@shared/userLogic'
 import { DEFAULT_SETTINGS } from '@shared/userLogic'
@@ -82,6 +86,10 @@ interface UndoEntry {
   before: Record<string, ClipUser>
 }
 
+interface RedoEntry extends UndoEntry {
+  after: Record<string, ClipUser>
+}
+
 interface AppState {
   ready: boolean
   folders: FolderInfo[]
@@ -110,6 +118,8 @@ interface AppState {
   playerList: string[]
 
   undo: UndoEntry[]
+  /** What was undone, until something new is changed. */
+  redo: RedoEntry[]
   toasts: Toast[]
   confirm: ConfirmState | null
   capturingKey: boolean
@@ -166,6 +176,14 @@ interface AppState {
   clearSelection: () => void
 
   openPlayer: (key: string, list?: string[]) => void
+  /** The project whose clips are being marked one after the other, or null. */
+  markingProject: string | null
+  /**
+   * Open the next clip of a project without any marks: the first one, or the one after `after`.
+   */
+  openUnmarked: (id: string, after?: string) => void
+  /** Save the montage file of a project and say what is in it. */
+  exportMontage: (id: string) => Promise<void>
   closePlayer: () => void
   stepPlayer: (dir: 1 | -1) => void
   randomClip: () => void
@@ -173,9 +191,12 @@ interface AppState {
   patch: (keys: string[], patch: ClipBulkPatch, undoLabel?: string) => void
   /** Add a tag by name, creating it when it is new. `at` is the place in the tag list, default the end. */
   addTagByName: (keys: string[], name: string, at?: number) => Promise<void>
+  /** The tag with this name, made when it does not exist yet. */
+  ensureTag: (name: string) => Promise<Tag>
   updateTag: (id: string, patch: { name?: string; suggests?: string[] }) => void
   addSuggestion: (tagId: string, name: string) => Promise<void>
   undoLast: () => void
+  redoLast: () => void
   updateSettings: (patch: Partial<Settings>) => void
   trashKeys: (keys: string[]) => Promise<boolean>
   startDrag: (keys: string[]) => void
@@ -235,6 +256,7 @@ export const useApp = create<AppState>((set, get) => ({
   playerList: [],
 
   undo: [],
+  redo: [],
   toasts: [],
   confirm: null,
   capturingKey: false,
@@ -477,12 +499,18 @@ export const useApp = create<AppState>((set, get) => ({
     const drop = new Set(keys)
     const removed = project.clipKeys.filter((k) => drop.has(k))
     if (removed.length === 0) return
+    // Taking the last project away also takes the "used" switch with it, so Undo sets it again.
+    const byHand = removed.filter((k) => get().user.clips[k]?.usedManual)
     void window.api.removeFromProject(id, removed)
-    set((s) => ({ selected: new Set([...s.selected].filter((k) => !drop.has(k))) }))
+    // Inside the project the clips leave the screen, so they cannot stay selected.
+    if (get().projectId === id)
+      set((s) => ({ selected: new Set([...s.selected].filter((k) => !drop.has(k))) }))
     get().toast(`Removed ${plural(removed.length, 'clip')} from “${project.name}”.`, {
       actionLabel: 'Undo',
-      // The clips go back at the end of the project.
-      action: () => void window.api.addToProject(id, removed)
+      action: () =>
+        void window.api.restoreToProject(id, project, removed).then(() => {
+          if (byHand.length > 0) get().patch(byHand, { set: { usedManual: true, used: true } })
+        })
     })
   },
   deleteProject: async (id) => {
@@ -515,7 +543,8 @@ export const useApp = create<AppState>((set, get) => ({
     get().toast(
       `“${project.name}” is published.` +
         (moved
-          ? ` The clips you did not use are in “${plan.newName.trim() || project.name + ' part 2'}”.`
+          ? ` The clips you did not use are in “${plan.newName.trim() || project.name + ' part 2'}”` +
+            (plan.activateNew ? ', which is your active project now.' : '.')
           : ''),
       moved ? { actionLabel: 'Open it', action: () => get().openProject(created) } : undefined
     )
@@ -587,13 +616,54 @@ export const useApp = create<AppState>((set, get) => ({
   selectAll: () => set((s) => ({ selected: new Set(s.visible.map((c) => c.key)) })),
   clearSelection: () => set({ selected: new Set(), anchorKey: null }),
 
+  markingProject: null,
   openPlayer: (key, list) =>
     set((s) => ({
       view: 'player',
       playerKey: key,
-      playerList: list ?? s.visible.map((c) => c.key)
+      playerList: list ?? s.visible.map((c) => c.key),
+      markingProject: null
     })),
-  closePlayer: () => set((s) => ({ view: 'library', playerKey: null, focusKey: s.playerKey })),
+  openUnmarked: (id, after) => {
+    const { user, clips, toast } = get()
+    const project = user.projects.find((p) => p.id === id)
+    if (!project) return
+    const list = pickedKeys(project.order, project.skipped).filter((k) => clips.has(k))
+    const next = nextUnmarked(list, (k) => hasMarks(user.clips[k]?.marks), after ?? null)
+    if (!next) {
+      toast('Every clip in the video has marks.')
+      return
+    }
+    set({ view: 'player', playerKey: next, playerList: list, markingProject: id })
+  },
+  exportMontage: async (id) => {
+    const toast = get().toast
+    let res: MontageExport | null
+    try {
+      res = await window.api.exportMontage(id)
+    } catch {
+      toast('The file could not be saved there.', { kind: 'error' })
+      return
+    }
+    if (!res) return
+    const left = [
+      res.unplaced > 0 ? `${plural(res.unplaced, 'clip')} without a place` : '',
+      res.unreachable > 0 ? `${plural(res.unreachable, 'clip')} whose file cannot be reached` : ''
+    ].filter(Boolean)
+    const out = left.length > 0 ? ` Left out: ${left.join(' and ')}.` : ''
+    toast(
+      res.clips > 0
+        ? `Saved the montage file with ${plural(res.clips, 'clip')}.${out}`
+        : `Nothing to export: no clip in the video can go in the file.${out}`
+    )
+  },
+  closePlayer: () =>
+    set((s) => ({
+      view: 'library',
+      playerKey: null,
+      focusKey: s.playerKey,
+      markingProject: null
+    })),
   stepPlayer: (dir) => {
     const { playerKey, playerList, clips } = get()
     if (!playerKey) return
@@ -618,16 +688,19 @@ export const useApp = create<AppState>((set, get) => ({
     const { user } = get()
     const before: Record<string, ClipUser> = {}
     const clips = { ...user.clips }
+    const putOn: string[] = []
     for (const k of keys) {
       const cur = user.clips[k] ?? EMPTY_CLIP_USER
       before[k] = cur
       const next = applyPatch(cur, patch)
+      putOn.push(...tagsPutOn(cur, next, patch))
       if (isDefaultClipUser(next)) delete clips[k]
       else clips[k] = next
     }
     set((s) => ({
-      user: { ...s.user, clips, tags: markTagsUsed(s.user.tags, patch.addTags, Date.now()) },
-      undo: undoLabel ? [...s.undo.slice(-49), { label: undoLabel, before }] : s.undo
+      user: { ...s.user, clips, tags: markTagsUsed(s.user.tags, putOn, Date.now()) },
+      undo: undoLabel ? [...s.undo.slice(-49), { label: undoLabel, before }] : s.undo,
+      redo: undoLabel ? [] : s.redo
     }))
     void window.api.patchClips(keys, patch)
   },
@@ -635,17 +708,21 @@ export const useApp = create<AppState>((set, get) => ({
   addTagByName: async (keys, name, at) => {
     const clean = name.trim()
     if (!clean || keys.length === 0) return
-    let tag = get().user.tags.find((t) => t.name.toLowerCase() === clean.toLowerCase())
-    if (!tag) {
-      tag = await window.api.createTag(clean)
-      const created = tag
-      set((s) => {
-        if (s.user.tags.some((t) => t.id === created.id)) return {}
-        const tags = [...s.user.tags, created]
-        return { user: { ...s.user, tags }, tagById: tagMap(tags) }
-      })
-    }
+    const tag = await get().ensureTag(clean)
     get().patch(keys, { addTags: [tag.id], addTagsAt: at }, `Tag "${tag.name}"`)
+  },
+
+  ensureTag: async (name) => {
+    const clean = name.trim()
+    const existing = get().user.tags.find((t) => t.name.toLowerCase() === clean.toLowerCase())
+    if (existing) return existing
+    const created = await window.api.createTag(clean)
+    set((s) => {
+      if (s.user.tags.some((t) => t.id === created.id)) return {}
+      const tags = [...s.user.tags, created]
+      return { user: { ...s.user, tags }, tagById: tagMap(tags) }
+    })
+    return created
   },
 
   updateTag: (id, patch) => {
@@ -670,16 +747,7 @@ export const useApp = create<AppState>((set, get) => ({
   addSuggestion: async (tagId, name) => {
     const clean = name.trim()
     if (!clean) return
-    let target = get().user.tags.find((t) => t.name.toLowerCase() === clean.toLowerCase())
-    if (!target) {
-      target = await window.api.createTag(clean)
-      const created = target
-      set((s) => {
-        if (s.user.tags.some((t) => t.id === created.id)) return {}
-        const tags = [...s.user.tags, created]
-        return { user: { ...s.user, tags }, tagById: tagMap(tags) }
-      })
-    }
+    const target = await get().ensureTag(clean)
     if (target.id === tagId) return
     const current = get().user.tags.find((t) => t.id === tagId)?.suggests ?? []
     if (current.includes(target.id)) return
@@ -687,32 +755,30 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   undoLast: () => {
-    const { undo, toast } = get()
+    const { undo, user, toast } = get()
     const entry = undo[undo.length - 1]
     if (!entry) {
       toast('Nothing to undo.')
       return
     }
-    set({ undo: undo.slice(0, -1) })
-    // Restore every clip to what it was, grouping clips that had the same state.
-    const groups = new Map<string, { keys: string[]; value: ClipUser }>()
-    for (const [k, v] of Object.entries(entry.before)) {
-      const id = JSON.stringify(v)
-      const g = groups.get(id) ?? { keys: [], value: v }
-      g.keys.push(k)
-      groups.set(id, g)
+    const after = Object.fromEntries(
+      Object.keys(entry.before).map((k) => [k, user.clips[k] ?? EMPTY_CLIP_USER])
+    )
+    set((s) => ({ undo: s.undo.slice(0, -1), redo: [...s.redo.slice(-49), { ...entry, after }] }))
+    restoreClips(entry.before)
+    toast(`Undid: ${entry.label}`, { actionLabel: 'Redo', action: () => get().redoLast() })
+  },
+  redoLast: () => {
+    const { redo, toast } = get()
+    const entry = redo[redo.length - 1]
+    if (!entry) {
+      toast('Nothing to redo.')
+      return
     }
-    for (const g of groups.values()) {
-      const patch: ClipBulkPatch = { set: { ...g.value } }
-      const clips = { ...get().user.clips }
-      for (const k of g.keys) {
-        if (isDefaultClipUser(g.value)) delete clips[k]
-        else clips[k] = g.value
-      }
-      set((s) => ({ user: { ...s.user, clips } }))
-      void window.api.patchClips(g.keys, patch)
-    }
-    toast(`Undid: ${entry.label}`)
+    const { label, before, after } = entry
+    set((s) => ({ redo: s.redo.slice(0, -1), undo: [...s.undo.slice(-49), { label, before }] }))
+    restoreClips(after)
+    toast(`Redid: ${label}`, { actionLabel: 'Undo', action: () => get().undoLast() })
   },
 
   updateSettings: (patch) => {
@@ -825,6 +891,29 @@ export const useApp = create<AppState>((set, get) => ({
   newPresetOpen: false,
   setNewPresetOpen: (open) => set({ newPresetOpen: open })
 }))
+
+/** Give clips exactly the state they had before, for Undo and Redo. */
+function restoreClips(states: Record<string, ClipUser>): void {
+  // Clips that had the same state go to the main process in one go.
+  const groups = new Map<string, { keys: string[]; value: ClipUser }>()
+  for (const [k, v] of Object.entries(states)) {
+    const id = JSON.stringify(v)
+    const g = groups.get(id) ?? { keys: [], value: v }
+    g.keys.push(k)
+    groups.set(id, g)
+  }
+  for (const g of groups.values()) {
+    // The marks are named even when there were none, or they would stay.
+    const patch: ClipBulkPatch = { set: { ...g.value, marks: g.value.marks } }
+    const clips = { ...useApp.getState().user.clips }
+    for (const k of g.keys) {
+      if (isDefaultClipUser(g.value)) delete clips[k]
+      else clips[k] = g.value
+    }
+    useApp.setState((s) => ({ user: { ...s.user, clips } }))
+    void window.api.patchClips(g.keys, patch)
+  }
+}
 
 // Keep the list of visible clips up to date whenever something it depends on changes.
 useApp.subscribe((s, prev) => {

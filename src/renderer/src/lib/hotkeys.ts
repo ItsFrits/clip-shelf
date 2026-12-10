@@ -55,8 +55,11 @@ function focusSearch(): void {
   el?.select()
 }
 
-/** Put the open clip, or the selected clips, in the active project. */
-function addToActiveProject(): void {
+/**
+ * Put the open clip, or the selected clips, in the active project. When they are all in it already,
+ * take them out again.
+ */
+function toggleInActiveProject(): void {
   const s = useApp.getState()
   const keys = s.view === 'player' ? (s.playerKey ? [s.playerKey] : []) : [...s.selected]
   const project = s.user.projects.find((p) => p.id === s.user.settings.activeProjectId)
@@ -67,6 +70,8 @@ function addToActiveProject(): void {
     })
   } else if (keys.length === 0) {
     s.toast('Select one or more clips first.')
+  } else if (keys.every((k) => project.clipKeys.includes(k))) {
+    s.removeFromProject(project.id, keys)
   } else {
     s.addToProject(project.id, keys)
   }
@@ -82,6 +87,9 @@ export function runAction(id: string): boolean {
       return true
     case 'undo':
       s.undoLast()
+      return true
+    case 'redo':
+      s.redoLast()
       return true
     case 'random':
       s.randomClip()
@@ -101,7 +109,7 @@ export function runAction(id: string): boolean {
       return true
     case 'addToProject':
       if (s.view !== 'library' && s.view !== 'player') return false
-      addToActiveProject()
+      toggleInActiveProject()
       return true
     case 'openSettings':
       if (s.view === 'settings') s.setView('library')
@@ -139,17 +147,36 @@ export function isTyping(target: EventTarget | null): boolean {
   return el.isContentEditable
 }
 
+/**
+ * Whether Enter already means something here: it presses what you tabbed to, and an open menu or
+ * popup gets it. Something you clicked with the mouse does not count.
+ */
+function enterIsTaken(target: EventTarget | null, tabbedTo: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  if (el === tabbedTo && el?.matches?.('button, a[href], input, summary, [tabindex]')) return true
+  return document.querySelector('[role="dialog"], [role="listbox"]') !== null
+}
+
 /** One keyboard listener for the whole app. Bindings come from the user's keymap. */
 export function useHotkeys(): void {
   useEffect(() => {
+    // What got the focus from the keyboard. It has to be noted at that moment: once a key is
+    // pressed, the browser says the same about a button that was clicked with the mouse.
+    let tabbedTo: EventTarget | null = null
+    const onFocus = (e: FocusEvent): void => {
+      tabbedTo = (e.target as Element).matches?.(':focus-visible') ? e.target : null
+    }
     const onKey = (e: KeyboardEvent): void => {
       const s = useApp.getState()
       if (s.capturingKey || s.confirm) return
       const chord = chordFromEvent(e)
       if (!chord) return
       const typing = isTyping(e.target)
-      const hasMod = e.ctrlKey || e.metaKey || e.altKey
+      // Read from the chord, so a symbol typed with AltGr counts as typing.
+      const hasMod = /^(Ctrl|Alt)\+./.test(chord)
       if (typing && !hasMod && chord !== 'Escape') return
+      // In a text field these jump from word to word.
+      if (typing && /^Ctrl\+(Shift\+)?Arrow/.test(chord)) return
       const map = effectiveKeymap(s.user.settings.keymap)
       if (rankHandler) {
         const id = rankAction(map, chord)
@@ -159,11 +186,12 @@ export function useHotkeys(): void {
         if (!e.repeat || RANK_REPEATS.has(id)) rankHandler(id)
         return
       }
+      if (chord === 'Enter' && enterIsTaken(e.target, tabbedTo)) return
       const scopes: ActionScope[] = ['global', s.view === 'player' ? 'player' : 'library']
       for (const a of ACTIONS) {
         if (!scopes.includes(a.scope) || !(map[a.id] ?? []).includes(chord)) continue
         // Let the text field keep its own undo and select-all.
-        if (typing && (a.id === 'undo' || a.id === 'selectAll')) return
+        if (typing && (a.id === 'undo' || a.id === 'redo' || a.id === 'selectAll')) return
         if ((s.view === 'settings' || s.view === 'projects') && a.scope !== 'global') continue
         if (runAction(a.id)) {
           e.preventDefault()
@@ -206,11 +234,13 @@ export function useHotkeys(): void {
       go(e.button === 3 ? -1 : 1)
     }
     const offNav = window.api.on('nav:step', go)
+    window.addEventListener('focusin', onFocus)
     window.addEventListener('keydown', onKey)
     window.addEventListener('mousedown', onMouseDown)
     window.addEventListener('mouseup', onMouseUp)
     return () => {
       offNav()
+      window.removeEventListener('focusin', onFocus)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('mousedown', onMouseDown)
       window.removeEventListener('mouseup', onMouseUp)

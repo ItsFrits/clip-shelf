@@ -1,3 +1,4 @@
+import { applyMarks, hasMarks, marksAfterTagChange } from './marks'
 import type { ClipBulkPatch, ClipUser, Settings, Tag, TagSort, TrackLevel } from './types'
 
 export const EMPTY_CLIP_USER: ClipUser = {
@@ -26,6 +27,9 @@ export const DEFAULT_SETTINGS: Settings = {
   presets: null,
   activePresetId: null,
   activeProjectId: null,
+  onlyPart: false,
+  lastMomentTagId: null,
+  publishActivatesNew: false,
   rankUseRatings: true,
   mergeTagsInPresets: 'ask',
   lastSeenVersion: '',
@@ -52,7 +56,8 @@ export function isDefaultClipUser(u: ClipUser): boolean {
     !u.used &&
     !u.usedManual &&
     u.note === '' &&
-    u.ignoredHints.length === 0
+    u.ignoredHints.length === 0 &&
+    !hasMarks(u.marks)
   )
 }
 
@@ -71,14 +76,27 @@ export function applyPatch(u: ClipUser, p: ClipBulkPatch): ClipUser {
       at++
     }
   }
-  // Tagging, rating or writing a note means you have seen the clip. An explicit watched value wins.
+  if (next.marks && (p.addTags?.length || p.removeTags?.length))
+    next.marks = marksAfterTagChange(next.marks, p.addTags ?? [], p.removeTags ?? [])
+  if (p.marks) next = applyMarks(next, p.marks)
+  // Undo can set the marks back to none.
+  if (next.marks === undefined) delete next.marks
+  // Tagging, marking, rating or writing a note means you have seen the clip. An explicit watched
+  // value wins.
   if (!next.watched && p.set?.watched === undefined) {
     const addedTag = next.tags.length > u.tags.length
     const rated = next.rating > 0 && next.rating !== u.rating
     const noted = next.note.trim() !== '' && next.note !== u.note
-    if (addedTag || rated || noted) next.watched = true
+    const marked = !!p.marks && hasMarks(next.marks)
+    if (addedTag || rated || noted || marked) next.watched = true
   }
   return next
+}
+
+/** The tags a patch puts on a clip, by hand or through a moment. */
+export function tagsPutOn(before: ClipUser, after: ClipUser, p: ClipBulkPatch): string[] {
+  const byMoment = p.marks ? after.tags.filter((t) => !before.tags.includes(t)) : []
+  return [...(p.addTags ?? []), ...byMoment]
 }
 
 export type ClipStatus = 'new' | 'watched' | 'tagged' | 'used'

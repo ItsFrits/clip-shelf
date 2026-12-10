@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { existsSync, rmSync } from 'fs'
+import { existsSync, readFileSync, rmSync } from 'fs'
 import { join } from 'path'
 import { TestApp } from './app'
 import { type Fixture, type FixtureClip, makeFixture, TRACK_NAMES } from './library'
@@ -9,6 +9,8 @@ test.describe.configure({ mode: 'serial' })
 
 const PROJECT = 'Smoke video'
 const TAG = 'Aerial'
+const MOMENT_TAG = 'Flip reset'
+const MOMENT_NOTE = 'pass'
 
 let fixture: Fixture
 let app: TestApp
@@ -246,7 +248,59 @@ test('rank: comparing two clips gives them their place back', async () => {
   await expect(app.page.getByRole('tab', { name: 'Order (3/3)' })).toBeVisible()
 })
 
-test('restart: tag, rating, project and order are still there', async () => {
+test('marks: a clip gets a begin, an end and a highlight with a tag and a note', async () => {
+  const [a] = fixture.clips
+  await button('Projects').click()
+  await button('Home').click()
+  await card(a).locator('.thumb').click()
+  // The video plays once the audio is there, and the clip is 3 seconds long.
+  await expect(button(`Mute ${TRACK_NAMES[0]}`)).toBeVisible()
+  const video = app.page.locator('video')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 2)).toBe(true)
+  const seek = (seconds: number): Promise<void> =>
+    video.evaluate((v: HTMLVideoElement, at) => {
+      v.pause()
+      v.currentTime = at
+    }, seconds)
+  const marks = app.page.locator('.mk-item')
+
+  await seek(0.5)
+  await app.page.keyboard.press('[')
+  await seek(2.5)
+  await app.page.keyboard.press(']')
+  await expect(marks).toHaveCount(2)
+
+  await seek(1.5)
+  await app.page.keyboard.press('h')
+  const popup = app.page.getByRole('dialog', { name: 'Tag and note for this highlight' })
+  await expect(popup.getByPlaceholder('Find or make a tag')).toBeFocused()
+  await app.page.keyboard.type(MOMENT_TAG)
+  await app.page.keyboard.press('Tab')
+  await expect(popup.getByRole('textbox', { name: 'Note' })).toBeFocused()
+  await app.page.keyboard.type(MOMENT_NOTE)
+  await app.page.keyboard.press('Enter')
+  await expect(popup).toBeHidden()
+  await expect(marks).toHaveText([/^Begin/, new RegExp(`^Highlight.*${MOMENT_TAG}`), /^End/])
+  // The tag of the moment is on the clip too.
+  await expect(button(`Remove tag ${MOMENT_TAG}`)).toBeVisible()
+
+  // The montage file of the project has the marks.
+  const file = join(fixture.root, 'montage.json')
+  await app.answerSaveDialog(file)
+  await button('Library').click()
+  await openProjectOrder()
+  await button('Export for montage').click()
+  await expect(app.page.getByText(/^Saved the montage file with 3 clips/)).toBeVisible()
+  const montage = JSON.parse(readFileSync(file, 'utf8'))
+  const exported = montage.clips.find((c: { file: string }) => c.file.endsWith(`${a.name}.mp4`))
+  expect(exported.marks).toEqual({
+    startMs: 500,
+    endMs: 2500,
+    moments: [{ type: 'highlight', ms: 1500, tag: MOMENT_TAG, note: MOMENT_NOTE }]
+  })
+})
+
+test('restart: tag, rating, marks, project and order are still there', async () => {
   const [a, b, c] = fixture.clips
   // One more change and close right away: the app saves a moment after a change, so this one is
   // usually still waiting and has to be written while quitting.
@@ -260,6 +314,9 @@ test('restart: tag, rating, project and order are still there', async () => {
 
   await expect(card(a)).toContainText(TAG)
   await expect(card(a).locator('.rating-mini')).toHaveText('3')
+  await card(a).locator('.thumb').click()
+  await expect(app.page.locator('.mk-item')).toHaveCount(3)
+  await button('Library').click()
   await openProjectOrder()
   await expect.poll(orderNames).toEqual([b.name, c.name, a.name])
 })
