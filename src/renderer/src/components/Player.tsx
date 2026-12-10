@@ -158,6 +158,8 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
     setPlaying(false)
     setIndicator(null)
     video.src = `clip://video/${key}`
+    // Loading puts the speed back to the default, so the default has to be the chosen speed too.
+    video.defaultPlaybackRate = rate
     video.playbackRate = rate
     video.load()
 
@@ -259,7 +261,10 @@ function PlayerView({ clipKey: key, clip }: { clipKey: string; clip: Clip }): Re
 
   const changeRate = useCallback((r: number) => {
     setRate(r)
-    if (videoRef.current) videoRef.current.playbackRate = r
+    const v = videoRef.current
+    if (!v) return
+    v.defaultPlaybackRate = r
+    v.playbackRate = r
   }, [])
 
   const stepSpeed = useCallback(
