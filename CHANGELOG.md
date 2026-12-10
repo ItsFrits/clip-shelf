@@ -4,6 +4,20 @@ All notable changes to Clip Shelf. Newest first.
 
 ## Unreleased
 
+### Added
+- Jump 5 seconds back or forward in the player, with two new buttons or Shift and the left or right arrow.
+- Turn the sound off while ranking, with a button or the M key. It is the same switch as Mute everything in the player.
+- The publish window has a Make the new project active checkbox for the project that gets the clips you did not use.
+
+### Changed
+- Pressing P on a clip that is already in the active project takes it out again. With several clips selected, they are only taken out when all of them are in it.
+- Publishing a project ends it as your active project.
+
+### Fixed
+- Esc with a list of tags open closes the list, not the clip. In the selection bar it closes the popup and keeps your selection.
+- The playback speed stays when you go to another clip.
+- Undo after taking clips out of a project puts them back in their old place, also in the order.
+
 ## 0.12.0
 
 ### Added
