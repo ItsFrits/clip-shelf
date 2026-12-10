@@ -521,7 +521,8 @@ export const useApp = create<AppState>((set, get) => ({
     get().toast(
       `“${project.name}” is published.` +
         (moved
-          ? ` The clips you did not use are in “${plan.newName.trim() || project.name + ' part 2'}”.`
+          ? ` The clips you did not use are in “${plan.newName.trim() || project.name + ' part 2'}”` +
+            (plan.activateNew ? ', which is your active project now.' : '.')
           : ''),
       moved ? { actionLabel: 'Open it', action: () => get().openProject(created) } : undefined
     )

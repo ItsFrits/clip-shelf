@@ -275,6 +275,22 @@ export interface PublishPlan {
   /** The name of the new project when the unused clips move. */
   newName: string
   link: string
+  /** Make that new project the active one. */
+  activateNew?: boolean
+}
+
+/**
+ * The active project after one is published. A video that is out no longer collects clips, so the
+ * published project stops being active. The new project takes over when asked.
+ */
+export function activeAfterPublish(
+  activeId: string | null,
+  publishedId: string,
+  created: Project | null,
+  activateNew: boolean
+): string | null {
+  if (activateNew && created) return created.id
+  return activeId === publishedId ? null : activeId
 }
 
 /**

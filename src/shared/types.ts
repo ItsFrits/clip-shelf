@@ -191,6 +191,8 @@ export interface Settings {
   activePresetId: string | null
   /** The project that the Add to project key puts clips in. */
   activeProjectId: string | null
+  /** The publish window: make the project with the unused clips the active one. As you left it. */
+  publishActivatesNew: boolean
   /** Rank mode only compares a clip with clips around the same star rating. */
   rankUseRatings: boolean
   /** When a tag is merged into another: ask whether presets that used the old tag get the new one. */

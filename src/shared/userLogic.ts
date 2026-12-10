@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   presets: null,
   activePresetId: null,
   activeProjectId: null,
+  publishActivatesNew: false,
   rankUseRatings: true,
   mergeTagsInPresets: 'ask',
   lastSeenVersion: '',

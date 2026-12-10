@@ -16,6 +16,8 @@ function PublishBody({ project }: { project: Project }): React.JSX.Element {
   const clips = useApp((s) => s.clips)
   const openPublish = useApp((s) => s.openPublish)
   const publish = useApp((s) => s.publishProject)
+  const activateNew = useApp((s) => s.user.settings.publishActivatesNew)
+  const updateSettings = useApp((s) => s.updateSettings)
 
   // The clips of the project that are there: the ones with a place first, in that order.
   const rows = useMemo(() => {
@@ -129,6 +131,15 @@ function PublishBody({ project }: { project: Project }): React.JSX.Element {
                 onChange={(e) => setNewName(e.target.value)}
               />
             </label>
+            <label className="pub-activate">
+              <input
+                type="checkbox"
+                checked={activateNew}
+                disabled={unused !== 'move'}
+                onChange={(e) => updateSettings({ publishActivatesNew: e.target.checked })}
+              />
+              <span>Make the new project active</span>
+            </label>
             <label>
               <input
                 type="radio"
@@ -162,7 +173,8 @@ function PublishBody({ project }: { project: Project }): React.JSX.Element {
                 used: [...used],
                 unused,
                 newName,
-                link: linkBad ? '' : link
+                link: linkBad ? '' : link,
+                activateNew: unused === 'move' && activateNew
               })
             }
           >

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  activeAfterPublish,
   addToProject,
   cleanOrder,
   clearLeftProjects,
@@ -113,6 +114,26 @@ describe('adding and removing', () => {
     const list = [proj('1', ['a']), proj('2', ['a', 'b'])]
     expect(projectsOfClip(list, 'a').map((p) => p.id)).toEqual(['1', '2'])
     expect([...usedKeys(list)].sort()).toEqual(['a', 'b'])
+  })
+})
+
+describe('activeAfterPublish', () => {
+  const created = proj('new', ['a'])
+
+  it('ends the active project when that one is published', () => {
+    expect(activeAfterPublish('p', 'p', null, false)).toBeNull()
+    expect(activeAfterPublish('p', 'p', created, false)).toBeNull()
+  })
+
+  it('leaves another active project alone', () => {
+    expect(activeAfterPublish('q', 'p', created, false)).toBe('q')
+    expect(activeAfterPublish(null, 'p', null, false)).toBeNull()
+  })
+
+  it('makes the new project active when asked and there is one', () => {
+    expect(activeAfterPublish('p', 'p', created, true)).toBe('new')
+    expect(activeAfterPublish('q', 'p', created, true)).toBe('new')
+    expect(activeAfterPublish('p', 'p', null, true)).toBeNull()
   })
 })
 

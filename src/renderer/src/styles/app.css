@@ -3573,6 +3573,14 @@ body.ord-dragging * {
   flex: 1;
   min-width: 0;
 }
+/* Belongs to the choice above it. */
+.pub-unused .pub-activate {
+  margin-left: 26px;
+}
+.pub-unused .pub-activate:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
 
 /* ---------- rank mode ---------- */
 .rank {

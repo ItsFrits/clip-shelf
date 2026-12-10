@@ -22,6 +22,7 @@ import {
 } from '../shared/userLogic'
 import { defaultPresets, sanitizePresets } from '../shared/presets'
 import {
+  activeAfterPublish,
   addToProject,
   cleanOrder,
   clearLeftProjects,
@@ -313,6 +314,8 @@ export class UserDataStore {
   ): void {
     this.changeProjects((d) => {
       d.projects = updateProject(d.projects, id, patch)
+      if (patch.status === 'published' && d.settings.activeProjectId === id)
+        d.settings.activeProjectId = null
     })
   }
 
@@ -323,6 +326,13 @@ export class UserDataStore {
       const res = publishProject(d.projects, id, plan, randomUUID(), Date.now())
       d.projects = res.projects
       created = res.created
+      d.settings.activeProjectId = activeAfterPublish(
+        d.settings.activeProjectId,
+        id,
+        res.created,
+        !!plan.activateNew
+      )
+      if (res.created) d.settings.publishActivatesNew = !!plan.activateNew
     })
     return created
   }
