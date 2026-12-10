@@ -13,6 +13,7 @@ export interface ActionDef {
 export const ACTIONS: ActionDef[] = [
   { id: 'search', label: 'Focus search', scope: 'global', defaults: ['Ctrl+K'] },
   { id: 'undo', label: 'Undo', scope: 'global', defaults: ['Ctrl+Z'] },
+  { id: 'redo', label: 'Redo', scope: 'global', defaults: ['Ctrl+Y', 'Ctrl+Shift+Z'] },
   { id: 'back', label: 'Back / clear selection', scope: 'global', defaults: ['Escape'] },
   { id: 'random', label: 'Random clip', scope: 'global', defaults: ['R'] },
   {
@@ -50,7 +51,18 @@ export const ACTIONS: ActionDef[] = [
     defaults: ['Delete']
   },
 
-  { id: 'playPause', label: 'Play / pause', scope: 'player', defaults: ['Space'] },
+  {
+    id: 'playStop',
+    label: 'Play / stop (stopping goes back to where it started)',
+    scope: 'player',
+    defaults: ['Space']
+  },
+  {
+    id: 'playPause',
+    label: 'Play / pause (pausing stays where it is)',
+    scope: 'player',
+    defaults: ['Enter']
+  },
   { id: 'frameBack', label: 'Previous frame', scope: 'player', defaults: ['ArrowLeft'] },
   { id: 'frameForward', label: 'Next frame', scope: 'player', defaults: ['ArrowRight'] },
   { id: 'seekBack', label: '5 seconds back', scope: 'player', defaults: ['Shift+ArrowLeft'] },
@@ -72,7 +84,12 @@ export const ACTIONS: ActionDef[] = [
   },
   { id: 'prevMark', label: 'Previous mark', scope: 'player', defaults: ['Ctrl+ArrowLeft'] },
   { id: 'nextMark', label: 'Next mark', scope: 'player', defaults: ['Ctrl+ArrowRight'] },
-  { id: 'toggleLoopPart', label: 'Loop the marked part', scope: 'player', defaults: ['Shift+O'] },
+  {
+    id: 'toggleOnlyPart',
+    label: 'Only play the marked part',
+    scope: 'player',
+    defaults: ['Shift+O']
+  },
   {
     id: 'nextUnmarked',
     label: 'Next clip without marks (while marking a project)',

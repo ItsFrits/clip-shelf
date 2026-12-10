@@ -86,6 +86,10 @@ interface UndoEntry {
   before: Record<string, ClipUser>
 }
 
+interface RedoEntry extends UndoEntry {
+  after: Record<string, ClipUser>
+}
+
 interface AppState {
   ready: boolean
   folders: FolderInfo[]
@@ -114,6 +118,8 @@ interface AppState {
   playerList: string[]
 
   undo: UndoEntry[]
+  /** What was undone, until something new is changed. */
+  redo: RedoEntry[]
   toasts: Toast[]
   confirm: ConfirmState | null
   capturingKey: boolean
@@ -190,6 +196,7 @@ interface AppState {
   updateTag: (id: string, patch: { name?: string; suggests?: string[] }) => void
   addSuggestion: (tagId: string, name: string) => Promise<void>
   undoLast: () => void
+  redoLast: () => void
   updateSettings: (patch: Partial<Settings>) => void
   trashKeys: (keys: string[]) => Promise<boolean>
   startDrag: (keys: string[]) => void
@@ -249,6 +256,7 @@ export const useApp = create<AppState>((set, get) => ({
   playerList: [],
 
   undo: [],
+  redo: [],
   toasts: [],
   confirm: null,
   capturingKey: false,
@@ -691,7 +699,8 @@ export const useApp = create<AppState>((set, get) => ({
     }
     set((s) => ({
       user: { ...s.user, clips, tags: markTagsUsed(s.user.tags, putOn, Date.now()) },
-      undo: undoLabel ? [...s.undo.slice(-49), { label: undoLabel, before }] : s.undo
+      undo: undoLabel ? [...s.undo.slice(-49), { label: undoLabel, before }] : s.undo,
+      redo: undoLabel ? [] : s.redo
     }))
     void window.api.patchClips(keys, patch)
   },
@@ -746,33 +755,30 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   undoLast: () => {
-    const { undo, toast } = get()
+    const { undo, user, toast } = get()
     const entry = undo[undo.length - 1]
     if (!entry) {
       toast('Nothing to undo.')
       return
     }
-    set({ undo: undo.slice(0, -1) })
-    // Restore every clip to what it was, grouping clips that had the same state.
-    const groups = new Map<string, { keys: string[]; value: ClipUser }>()
-    for (const [k, v] of Object.entries(entry.before)) {
-      const id = JSON.stringify(v)
-      const g = groups.get(id) ?? { keys: [], value: v }
-      g.keys.push(k)
-      groups.set(id, g)
+    const after = Object.fromEntries(
+      Object.keys(entry.before).map((k) => [k, user.clips[k] ?? EMPTY_CLIP_USER])
+    )
+    set((s) => ({ undo: s.undo.slice(0, -1), redo: [...s.redo.slice(-49), { ...entry, after }] }))
+    restoreClips(entry.before)
+    toast(`Undid: ${entry.label}`, { actionLabel: 'Redo', action: () => get().redoLast() })
+  },
+  redoLast: () => {
+    const { redo, toast } = get()
+    const entry = redo[redo.length - 1]
+    if (!entry) {
+      toast('Nothing to redo.')
+      return
     }
-    for (const g of groups.values()) {
-      // The marks are named even when there were none, or they would stay.
-      const patch: ClipBulkPatch = { set: { ...g.value, marks: g.value.marks } }
-      const clips = { ...get().user.clips }
-      for (const k of g.keys) {
-        if (isDefaultClipUser(g.value)) delete clips[k]
-        else clips[k] = g.value
-      }
-      set((s) => ({ user: { ...s.user, clips } }))
-      void window.api.patchClips(g.keys, patch)
-    }
-    toast(`Undid: ${entry.label}`)
+    const { label, before, after } = entry
+    set((s) => ({ redo: s.redo.slice(0, -1), undo: [...s.undo.slice(-49), { label, before }] }))
+    restoreClips(after)
+    toast(`Redid: ${label}`, { actionLabel: 'Undo', action: () => get().undoLast() })
   },
 
   updateSettings: (patch) => {
@@ -885,6 +891,29 @@ export const useApp = create<AppState>((set, get) => ({
   newPresetOpen: false,
   setNewPresetOpen: (open) => set({ newPresetOpen: open })
 }))
+
+/** Give clips exactly the state they had before, for Undo and Redo. */
+function restoreClips(states: Record<string, ClipUser>): void {
+  // Clips that had the same state go to the main process in one go.
+  const groups = new Map<string, { keys: string[]; value: ClipUser }>()
+  for (const [k, v] of Object.entries(states)) {
+    const id = JSON.stringify(v)
+    const g = groups.get(id) ?? { keys: [], value: v }
+    g.keys.push(k)
+    groups.set(id, g)
+  }
+  for (const g of groups.values()) {
+    // The marks are named even when there were none, or they would stay.
+    const patch: ClipBulkPatch = { set: { ...g.value, marks: g.value.marks } }
+    const clips = { ...useApp.getState().user.clips }
+    for (const k of g.keys) {
+      if (isDefaultClipUser(g.value)) delete clips[k]
+      else clips[k] = g.value
+    }
+    useApp.setState((s) => ({ user: { ...s.user, clips } }))
+    void window.api.patchClips(g.keys, patch)
+  }
+}
 
 // Keep the list of visible clips up to date whenever something it depends on changes.
 useApp.subscribe((s, prev) => {
