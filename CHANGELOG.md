@@ -4,6 +4,13 @@ All notable changes to Clip Shelf. Newest first.
 
 ## Unreleased
 
+### Added
+- Rank meter under the two videos in rank mode. It shows the whole order as a row of thumbnails with their numbers: the clip you are comparing with is bigger, clips that can no longer be the place are grey and smaller, and a marker shows where the new clip can still land. The row scrolls along with every question, and a thin overview strip above it shows the whole project in one look. Click or drag in the strip to scroll the row.
+- A clip that just got its place shows a green border with Placed at 12.
+- Click a thumbnail in the part that is still possible to compare the new clip with that clip instead.
+- Not sure (N, or the button) compares the new clip with a neighbour of the clip you are looking at, and goes on to the next neighbour when pressed again. Nothing is ruled out until you answer. Undo goes back through these too.
+- Settings, Playback & editor: choose what the rank meter shows (Thumbnails, Stripes only or Off) and how big the thumbnails are. The mode can also be changed on the rank screen.
+
 ## 0.13.0
 
 ### Added

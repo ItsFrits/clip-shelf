@@ -219,6 +219,15 @@ test('rank: comparing two clips gives them their place back', async () => {
   await expect.poll(state).toEqual([playing, idle])
   await app.page.keyboard.press('w')
   await expect.poll(state).toEqual([idle, idle])
+  // The rank meter shows the one clip in the order, marks it as the one that is compared, and says
+  // where the new clip can land. With one clip in the order Not sure has nothing to offer.
+  const meter = rank.locator('.rank-meter')
+  await expect(meter).toBeVisible()
+  await expect(meter.locator('.rm-slot')).toHaveCount(1)
+  await expect(meter.locator('.rm-slot.compare')).toHaveCount(1)
+  await expect(meter).toContainText('Can still land on place 1 to 2')
+  await expect(rank.getByRole('button', { name: 'Not sure' })).toBeDisabled()
+
   // Tab never leaves rank mode.
   for (let i = 0; i < 12; i++) {
     await app.page.keyboard.press('Tab')
