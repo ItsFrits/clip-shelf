@@ -31,6 +31,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lastMomentTagId: null,
   publishActivatesNew: false,
   rankUseRatings: true,
+  rankMeter: 'thumbnails',
+  rankMeterSize: 'medium',
   mergeTagsInPresets: 'ask',
   lastSeenVersion: '',
   masterVolume: 1,

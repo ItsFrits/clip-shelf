@@ -184,6 +184,10 @@ export type AnimationSpeed = 'slow' | 'normal' | 'fast'
 /** Settings open as a window over the library, or as a page that replaces it. */
 export type MergeTagsInPresets = 'ask' | 'always' | 'never'
 
+/** What the rank meter under the two videos shows: the overview strip and the row, only the strip, or nothing. */
+export type RankMeterMode = 'thumbnails' | 'stripes' | 'off'
+export type RankMeterSize = 'small' | 'medium' | 'large'
+
 export type SettingsView = 'window' | 'page'
 
 export interface Settings {
@@ -222,6 +226,10 @@ export interface Settings {
   publishActivatesNew: boolean
   /** Rank mode only compares a clip with clips around the same star rating. */
   rankUseRatings: boolean
+  /** What the rank meter shows. */
+  rankMeter: RankMeterMode
+  /** How big the thumbnails in the row of the rank meter are. */
+  rankMeterSize: RankMeterSize
   /** When a tag is merged into another: ask whether presets that used the old tag get the new one. */
   mergeTagsInPresets: MergeTagsInPresets
   /** The app version the user last saw, to show a "what's new" notice after an update. */
