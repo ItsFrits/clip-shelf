@@ -34,6 +34,8 @@ import type {
   MergeTagsInPresets,
   Preset,
   PresetParts,
+  RankMeterMode,
+  RankMeterSize,
   SettingsView
 } from '@shared/types'
 import { resolveMotion } from '@shared/uiPrefs'
@@ -571,6 +573,42 @@ function PlaybackTab(): React.JSX.Element {
             label="Play next clip automatically"
             on={settings.autoplayNext}
             onChange={(v) => update({ autoplayNext: v })}
+          />
+        </Row>
+      </div>
+      <div className="sec-card">
+        <Row
+          title="Rank meter"
+          desc="Under the two videos in rank mode: where the new clip can still land in the order. Thumbnails shows the overview strip and a row of thumbnails, Stripes only the strip. You can also change this on the rank screen."
+        >
+          <Choice<RankMeterMode>
+            label="Rank meter"
+            value={settings.rankMeter}
+            options={[
+              { id: 'thumbnails', label: 'Thumbnails' },
+              { id: 'stripes', label: 'Stripes only' },
+              { id: 'off', label: 'Off' }
+            ]}
+            onChange={(v) => update({ rankMeter: v })}
+          />
+        </Row>
+        <Row
+          title="Rank meter thumbnail size"
+          desc={
+            settings.rankMeter === 'thumbnails'
+              ? 'How big the thumbnails in the row are. Big ones leave less room for the videos.'
+              : 'Only used when the rank meter shows thumbnails.'
+          }
+        >
+          <Choice<RankMeterSize>
+            label="Rank meter thumbnail size"
+            value={settings.rankMeterSize}
+            options={[
+              { id: 'small', label: 'Small' },
+              { id: 'medium', label: 'Medium' },
+              { id: 'large', label: 'Large' }
+            ]}
+            onChange={(v) => update({ rankMeterSize: v })}
           />
         </Row>
       </div>

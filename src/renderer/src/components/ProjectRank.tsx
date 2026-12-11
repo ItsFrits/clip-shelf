@@ -1,11 +1,15 @@
 import { Check, Film, Play, Star, Undo2, Volume2, VolumeX, X } from 'lucide-react'
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { effectiveKeymap, formatChord } from '@shared/keymap'
 import {
   answerRank,
+  canNotSure,
   canUndoRank,
   currentMatch,
+  notSure,
+  pickCompare,
   questionsLeft,
+  rankMeter,
   type RankState,
   setUseRatings,
   skipRank,
@@ -19,6 +23,7 @@ import { registerRankMode } from '../lib/hotkeys'
 import { Mixer } from '../lib/mixer'
 import { useApp, useSettings } from '../lib/store'
 import { KeyHint } from './KeyHint'
+import { RankMeterPanel } from './RankMeter'
 import { TagPills } from './TagPills'
 
 /** How far the keys jump back or forward in a video. */
@@ -326,6 +331,7 @@ export function ProjectRank({
         else if (id === 'rankRight') setState((s) => answerRank(s, 'right'))
         else if (id === 'rankEqual') setState((s) => answerRank(s, 'equal'))
         else if (id === 'rankSkip') setState(skipRank)
+        else if (id === 'rankNotSure') setState(notSure)
         else if (id === 'rankLeftBack') leftVideo.current?.jump(-1)
         else if (id === 'rankLeftPlay') leftVideo.current?.toggle()
         else if (id === 'rankLeftForward') leftVideo.current?.jump(1)
@@ -344,6 +350,8 @@ export function ProjectRank({
 
   const match = currentMatch(state)
   const left = questionsLeft(state)
+  const meter = useMemo(() => rankMeter(state), [state])
+  const sure = canNotSure(state)
 
   const side = (which: 'left' | 'right', key: string): React.JSX.Element => (
     <section
@@ -443,6 +451,12 @@ export function ProjectRank({
             {side('left', match.key)}
             {side('right', match.against)}
           </div>
+          <RankMeterPanel
+            meter={meter}
+            turn={state.index}
+            clips={clips}
+            onPick={(key) => setState((s) => pickCompare(s, key))}
+          />
           <div className="rank-foot">
             <button
               type="button"
@@ -453,6 +467,22 @@ export function ProjectRank({
               Equal
               {hint('rankEqual')}
             </button>
+            <span data-tip={sure ? undefined : 'No other clip to compare with here'}>
+              <button
+                type="button"
+                className="btn"
+                disabled={!sure}
+                data-tip={
+                  sure
+                    ? 'Compare with a neighbour of this clip instead. Nothing is ruled out until you answer.'
+                    : undefined
+                }
+                onClick={() => setState(notSure)}
+              >
+                Not sure
+                {hint('rankNotSure')}
+              </button>
+            </span>
             <button
               type="button"
               className="btn ghost"
