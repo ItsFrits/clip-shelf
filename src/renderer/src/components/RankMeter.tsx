@@ -10,6 +10,10 @@ import { useApp, useSettings } from '../lib/store'
 const THUMB_WIDTH: Record<RankMeterSize, number> = { small: 64, medium: 96, large: 136 }
 /** Space between two thumbnails. The compared one is drawn bigger and overlaps its neighbours a bit. */
 const SLOT_GAP = 8
+/** The widest a stripe of the overview strip gets, so a short list does not become a few huge blocks. */
+const MAX_STRIPE = 14
+/** Room at both ends of the row, for the compared thumbnail that is bigger than its slot. */
+const PAD = 16
 /** How many thumbnails outside the visible part of the row are drawn too. */
 const MARGIN = 6
 /** The time the row takes to scroll to the compared clip, before the Animations settings change it. */
@@ -92,7 +96,7 @@ function Stripes({
     }
     const n = meter.clips.length
     if (n === 0) return
-    const step = size.w / n
+    const step = Math.min(size.w, n * MAX_STRIPE) / n
     const bar = (i: number, fill: string, height: number, minWidth: number): void => {
       const x = Math.floor(i * step)
       const w = Math.max(minWidth, Math.floor((i + 1) * step) - x - (step > 3 ? 1 : 0))
@@ -109,10 +113,13 @@ function Stripes({
     if (meter.placed >= 0) bar(meter.placed, color.placed, size.h, 3)
   }, [meter, size])
 
+  // The width the stripes take: all of the strip, unless there are so few that they would be fat.
+  const drawn = Math.min(size.w, meter.clips.length * MAX_STRIPE)
+
   const seek = (e: React.PointerEvent<HTMLDivElement>, smooth: boolean): void => {
-    if (!onSeek) return
+    if (!onSeek || drawn <= 0) return
     const rect = e.currentTarget.getBoundingClientRect()
-    onSeek(clamp((e.clientX - rect.left) / rect.width, 0, 1), smooth)
+    onSeek(clamp((e.clientX - rect.left) / drawn, 0, 1), smooth)
   }
 
   return (
@@ -133,7 +140,7 @@ function Stripes({
       {frame && (
         <div
           className="rm-frame"
-          style={{ left: `${frame.left * 100}%`, width: `${frame.width * 100}%` }}
+          style={{ left: frame.left * drawn, width: frame.width * drawn }}
         />
       )}
     </div>
@@ -163,7 +170,7 @@ export function RankMeterPanel({
   const slotWidth = THUMB_WIDTH[settings.rankMeterSize]
   const stride = slotWidth + SLOT_GAP
   const count = meter.clips.length
-  const total = count * stride
+  const total = count * stride + 2 * PAD
 
   const rowRef = useRef<HTMLDivElement>(null)
   const animation = useRef(0)
@@ -222,7 +229,7 @@ export function RankMeterPanel({
   const center = useCallback(
     (index: number, smooth: boolean) => {
       const row = rowRef.current
-      if (row) scrollTo(index * stride + stride / 2 - row.clientWidth / 2, smooth)
+      if (row) scrollTo(PAD + index * stride + stride / 2 - row.clientWidth / 2, smooth)
     },
     [scrollTo, stride]
   )
@@ -242,8 +249,8 @@ export function RankMeterPanel({
     return { first, last: meter.gaps.lastIndexOf(true) }
   }, [meter.gaps])
 
-  const first = clamp(Math.floor(view.left / stride) - MARGIN, 0, Math.max(0, count - 1))
-  const last = clamp(Math.ceil((view.left + view.width) / stride) + MARGIN, 0, count - 1)
+  const first = clamp(Math.floor((view.left - PAD) / stride) - MARGIN, 0, Math.max(0, count - 1))
+  const last = clamp(Math.ceil((view.left + view.width - PAD) / stride) + MARGIN, 0, count - 1)
   // The compared clip is always drawn, so the keyboard can always reach it.
   const drawn: number[] = []
   for (let i = first; i <= last; i++) drawn.push(i)
@@ -253,9 +260,11 @@ export function RankMeterPanel({
   const gapsInView: React.JSX.Element[] = []
   for (let i = first; i <= Math.min(last + 1, count); i++)
     if (meter.gaps[i])
-      gapsInView.push(<span key={'gap' + i} className="rm-gap" style={{ left: i * stride }} />)
+      gapsInView.push(
+        <span key={'gap' + i} className="rm-gap" style={{ left: PAD + i * stride }} />
+      )
 
-  const compareLeft = meter.compare * stride
+  const compareLeft = PAD + meter.compare * stride
   const lost =
     mode === 'thumbnails' &&
     meter.compare >= 0 &&
@@ -290,7 +299,7 @@ export function RankMeterPanel({
       <div
         key={c.key}
         className={'rm-slot ' + c.status + (c.placed ? ' placed' : '') + (pickable ? ' pick' : '')}
-        style={{ left: i * stride + SLOT_GAP / 2 }}
+        style={{ left: PAD + i * stride + SLOT_GAP / 2 }}
         data-tip={tipOf(c, clip, rating)}
         tabIndex={c.status === 'compare' ? 0 : undefined}
         aria-label={c.status === 'compare' ? `Compared with number ${c.number}` : undefined}
@@ -394,7 +403,7 @@ export function RankMeterPanel({
               <div
                 className="rm-band"
                 style={{
-                  left: places.first * stride,
+                  left: PAD + places.first * stride,
                   width: (places.last - places.first) * stride
                 }}
               />
