@@ -5,6 +5,7 @@ All notable changes to Clip Shelf. Newest first.
 ## Unreleased
 
 ### Added
+- Rank mode can play only the marked part of a clip, from its begin to its end mark. It is on by default, has its own switch at the top of the rank screen, and the bar under each video shows the part.
 - Rank meter under the two videos in rank mode. It shows the whole order as a row of thumbnails with their numbers: the clip you are comparing with is bigger, clips that can no longer be the place are grey and smaller, and a marker shows where the new clip can still land. The row scrolls along with every question, and a thin overview strip above it shows the whole project in one look. Click or drag in the strip to scroll the row.
 - A clip that just got its place shows a green border with Placed at 12.
 - Click a thumbnail in the part that is still possible to compare the new clip with that clip instead.
