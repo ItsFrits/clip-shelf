@@ -226,6 +226,8 @@ export interface Settings {
   publishActivatesNew: boolean
   /** Rank mode only compares a clip with clips around the same star rating. */
   rankUseRatings: boolean
+  /** Rank mode plays only the marked part of a clip. Separate from the switch of the player. */
+  rankOnlyPart: boolean
   /** What the rank meter shows. */
   rankMeter: RankMeterMode
   /** How big the thumbnails in the row of the rank meter are. */

@@ -314,6 +314,24 @@ export function markedPart(
   return { startMs: m.startMs ?? 0, endMs: m.endMs ?? durationMs }
 }
 
+/** A part of a video in seconds that playing stays in. */
+export interface PlayPart {
+  from: number
+  to: number
+}
+
+/** The marked part of a video of this length, or null without marks or before the length is known. */
+export function playPart(m: ClipMarks | undefined, videoSeconds: number): PlayPart | null {
+  if (!(videoSeconds > 0)) return null
+  const part = markedPart(m, videoSeconds * 1000)
+  return part ? { from: part.startMs / 1000, to: (part.endMs ?? 0) / 1000 } : null
+}
+
+/** A time to jump to, kept inside the video, and inside the part when there is one. */
+export function withinPart(part: PlayPart | null, videoSeconds: number, seconds: number): number {
+  return Math.max(part?.from ?? 0, Math.min(part?.to ?? videoSeconds, seconds))
+}
+
 /** How long that part is, or null when there is none or the length of the clip is not known yet. */
 export function partLength(
   m: ClipMarks | undefined,

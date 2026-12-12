@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { effectiveKeymap, formatChord } from '@shared/keymap'
-import { hasMarks, markedPart, momentCounts } from '@shared/marks'
+import { hasMarks, momentCounts, type PlayPart, playPart, withinPart } from '@shared/marks'
 import { platformText } from '@shared/platform'
 import { pickedKeys } from '@shared/projects'
 import { clipAfterRemoval, presentClips } from '@shared/playlist'
@@ -53,29 +53,20 @@ const SEEK_STEP = 5
 /** How close (px) the mouse has to be to the side of the video to show the previous or next clip button. */
 const NEAR_PX = 120
 
-/** The part of the video, in seconds, that it stays in. */
-interface Part {
-  from: number
-  to: number
-}
-
 /** The marked part of a clip, when Only play marked part is on and the clip has one. */
-function onlyPart(key: string, videoSeconds: number): Part | null {
+function onlyPart(key: string, videoSeconds: number): PlayPart | null {
   const { user } = useApp.getState()
-  if (!user.settings.onlyPart || !(videoSeconds > 0)) return null
-  const part = markedPart(user.clips[key]?.marks, videoSeconds * 1000)
-  return part ? { from: part.startMs / 1000, to: (part.endMs ?? 0) / 1000 } : null
+  return user.settings.onlyPart ? playPart(user.clips[key]?.marks, videoSeconds) : null
 }
 
 /** A time to jump to, kept inside the video, and inside the marked part when only that plays. */
 function within(key: string, video: HTMLVideoElement, seconds: number): number {
   const length = video.duration || 0
-  const part = onlyPart(key, length)
-  return Math.max(part?.from ?? 0, Math.min(part?.to ?? length, seconds))
+  return withinPart(onlyPart(key, length), length, seconds)
 }
 
 /** The marked part has played to its end. The same happens as at the end of a whole clip. */
-function partEnded(video: HTMLVideoElement, part: Part): void {
+function partEnded(video: HTMLVideoElement, part: PlayPart): void {
   const s = useApp.getState()
   const { autoplayNext, loop } = s.user.settings
   // Not on to the next clip while a tag or note is being written, or a question is open.

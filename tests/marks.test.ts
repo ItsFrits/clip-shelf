@@ -6,6 +6,8 @@ import {
   hasMarks,
   highlightAt,
   markedPart,
+  playPart,
+  withinPart,
   marksAfterTagChange,
   matchingNotes,
   mergeClipTags,
@@ -366,6 +368,30 @@ describe('the marked part', () => {
     expect(hasMarks(NO_MARKS)).toBe(false)
     expect(hasMarks({ endMs: 1, moments: [] })).toBe(true)
     expect(hasMarks({ moments: [highlight(1)] })).toBe(true)
+  })
+})
+
+describe('playing only the marked part', () => {
+  it('gives the part in seconds, running to the end without an end mark', () => {
+    expect(playPart({ startMs: 4000, endMs: 9000, moments: [] }, 30)).toEqual({ from: 4, to: 9 })
+    expect(playPart({ startMs: 4000, moments: [] }, 30)).toEqual({ from: 4, to: 30 })
+    expect(playPart({ endMs: 9000, moments: [] }, 30)).toEqual({ from: 0, to: 9 })
+  })
+
+  it('has no part without marks or before the length is known', () => {
+    expect(playPart(undefined, 30)).toBeNull()
+    expect(playPart({ moments: [] }, 30)).toBeNull()
+    expect(playPart({ startMs: 4000, moments: [] }, 0)).toBeNull()
+    expect(playPart({ startMs: 4000, moments: [] }, Number.NaN)).toBeNull()
+  })
+
+  it('keeps a jump inside the part, or inside the video without one', () => {
+    const part = { from: 4, to: 9 }
+    expect(withinPart(part, 30, 1)).toBe(4)
+    expect(withinPart(part, 30, 6)).toBe(6)
+    expect(withinPart(part, 30, 20)).toBe(9)
+    expect(withinPart(null, 30, -5)).toBe(0)
+    expect(withinPart(null, 30, 40)).toBe(30)
   })
 })
 
