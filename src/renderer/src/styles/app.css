@@ -1401,6 +1401,9 @@ textarea.field {
   border-radius: 0 3px 3px 0;
   translate: -2px 0;
 }
+.rank .mk-edge {
+  pointer-events: none;
+}
 /* The goal is a diamond, a highlight is a dot. */
 .mk-shape {
   flex: none;
@@ -4016,4 +4019,213 @@ html[data-platform='darwin'] .rank-head {
   justify-content: center;
   gap: 12px;
   padding: 14px 20px 18px;
+}
+
+/* ---------- rank meter (under the two videos in rank mode) ---------- */
+.rank-meter {
+  flex: none;
+  margin: 12px 20px 0;
+  padding: 8px 12px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  --rm-h: calc(var(--rm-w) * 9 / 16);
+}
+.rm-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 30px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.rm-info {
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rm-placed-link,
+.rm-placed-text {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  color: var(--s-tagged);
+}
+.rm-placed-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rm-head .seg {
+  font-size: 12px;
+}
+.rm-head .seg button {
+  padding: 5px 10px;
+}
+.rm-strip {
+  position: relative;
+  flex: none;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.rm-strip.seekable {
+  cursor: pointer;
+}
+.rm-strip canvas {
+  display: block;
+}
+.rm-frame {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 8px;
+  border: 2px solid var(--text);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.rm-row {
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* Thumbnail, the bigger compared one, the number and room for the Placed label. */
+  height: calc(var(--rm-h) * 1.3 + 56px);
+  --rm-top: 22px; /* room above the thumbnails for the Placed label */
+}
+.rm-track {
+  position: relative;
+  height: 100%;
+}
+.rm-band {
+  position: absolute;
+  top: 10px;
+  bottom: 6px;
+  border-radius: 10px;
+  background: rgba(255, 143, 63, 0.1);
+  border: 1px dashed rgba(255, 143, 63, 0.45);
+  pointer-events: none;
+}
+.rm-gap {
+  position: absolute;
+  top: var(--rm-top);
+  width: 2px;
+  height: calc(var(--rm-h) * 1.3);
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.rm-slot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--rm-w);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  outline: 0;
+}
+.rm-thumb {
+  position: relative;
+  margin-top: calc(var(--rm-top) + var(--rm-h) * 0.15);
+  width: var(--rm-w);
+  height: var(--rm-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 2px solid var(--border-2);
+  background: var(--card);
+  color: var(--text-3);
+  transition:
+    transform calc(0.25s * var(--anim-scale, 1)) ease,
+    opacity calc(0.25s * var(--anim-scale, 1)) ease,
+    filter calc(0.25s * var(--anim-scale, 1)) ease;
+}
+html[data-anim='off'] .rm-thumb {
+  transition: none;
+}
+.rm-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rm-missing {
+  font-size: 22px;
+  font-weight: 600;
+}
+.rm-num {
+  margin-top: calc(var(--rm-h) * 0.15 + 4px);
+  font-size: 11px;
+  color: var(--text-2);
+}
+.rm-slot.pick {
+  cursor: pointer;
+}
+.rm-slot.pick:hover .rm-thumb {
+  border-color: var(--accent-soft);
+}
+.rm-slot.compare {
+  z-index: 3;
+}
+.rm-slot.compare .rm-thumb {
+  transform: scale(1.3);
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.rm-slot.compare:focus-visible .rm-thumb {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+.rm-slot.compare .rm-num {
+  color: var(--text);
+  font-weight: 600;
+}
+.rm-slot.ruledOut .rm-thumb,
+.rm-slot.ruledOutByStars .rm-thumb {
+  transform: scale(0.8);
+  opacity: 0.55;
+  filter: grayscale(1) brightness(0.7);
+}
+.rm-slot.ruledOut .rm-num,
+.rm-slot.ruledOutByStars .rm-num {
+  color: var(--text-3);
+}
+.rm-slot.missing .rm-thumb {
+  transform: scale(0.8);
+  border-style: dashed;
+  background: var(--panel-2);
+}
+.rm-slot.placed {
+  z-index: 4;
+}
+.rm-slot.placed .rm-thumb {
+  border-color: var(--s-tagged);
+  opacity: 1;
+  filter: none;
+}
+/* The clip that is compared and was just placed keeps both: the orange border and a green ring. */
+.rm-slot.placed.compare .rm-thumb {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--s-tagged),
+    0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.rm-placed {
+  position: absolute;
+  top: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--s-tagged);
+  color: #06241a;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }

@@ -20,6 +20,12 @@ export interface RankInput {
   useRatings: boolean
 }
 
+/** Where the Not sure key is in its round: the clip it started from and the place in the round. */
+interface NotSureRound {
+  from: number
+  at: number
+}
+
 interface RankStep {
   order: string[]
   index: number
@@ -27,6 +33,15 @@ interface RankStep {
   hi: number
   placed: number
   skipped: number
+  /**
+   * The clip (an index in the comparable clips, from `lo` to `hi - 1`) the new clip is compared with
+   * when it is not the middle one. Set by a click on a clip in the meter or by Not sure.
+   */
+  pivot: number | null
+  /** Set while Not sure is pressed more than once for the same question. */
+  sure: NotSureRound | null
+  /** The clip that got its place last, until the next answer. */
+  justPlaced: string | null
 }
 
 export interface RankState extends Omit<RankInput, 'order' | 'queue'>, RankStep {
@@ -83,10 +98,10 @@ const comparable = (s: RankState, order: readonly string[] = s.order): string[] 
 
 /** Start the search for the clip at `index`. */
 function begin(s: RankState): RankState {
-  if (s.index >= s.queue.length) return { ...s, lo: 0, hi: 0 }
+  if (s.index >= s.queue.length) return { ...s, lo: 0, hi: 0, pivot: null, sure: null }
   const ratings = comparable(s).map(s.ratingOf)
   const [lo, hi] = searchRange(ratings, s.ratingOf(s.queue[s.index]), s.useRatings)
-  return { ...s, lo, hi }
+  return { ...s, lo, hi, pivot: null, sure: null }
 }
 
 /** Place every clip that needs no more questions, until there is one to ask or nothing is left. */
@@ -99,7 +114,8 @@ function settle(state: RankState): RankState {
       ...s,
       order: placeInOrder(s.order, [s.queue[s.index]], at),
       index: s.index + 1,
-      placed: s.placed + 1
+      placed: s.placed + 1,
+      justPlaced: s.queue[s.index]
     })
   }
   return s
@@ -118,12 +134,15 @@ export function startRanking(input: RankInput): RankState {
       hi: 0,
       placed: 0,
       skipped: 0,
+      pivot: null,
+      sure: null,
+      justPlaced: null,
       history: []
     })
   )
 }
 
-const middle = (s: RankState): number => Math.floor((s.lo + s.hi) / 2)
+const middle = (s: RankState): number => s.pivot ?? Math.floor((s.lo + s.hi) / 2)
 
 /** The question to ask now, or null when every clip had its turn. */
 export function currentMatch(s: RankState): RankMatch | null {
@@ -132,8 +151,8 @@ export function currentMatch(s: RankState): RankMatch | null {
 }
 
 function remember(s: RankState): RankStep[] {
-  const { order, index, lo, hi, placed, skipped } = s
-  return [...s.history, { order, index, lo, hi, placed, skipped }]
+  const { order, index, lo, hi, placed, skipped, pivot, sure, justPlaced } = s
+  return [...s.history, { order, index, lo, hi, placed, skipped, pivot, sure, justPlaced }]
 }
 
 export function answerRank(s: RankState, answer: RankAnswer): RankState {
@@ -142,13 +161,21 @@ export function answerRank(s: RankState, answer: RankAnswer): RankState {
   // An equal clip goes right after the one it was compared with.
   const [lo, hi] =
     answer === 'left' ? [s.lo, mid] : answer === 'right' ? [mid + 1, s.hi] : [mid + 1, mid + 1]
-  return settle({ ...s, lo, hi, history: remember(s) })
+  return settle({ ...s, lo, hi, pivot: null, sure: null, justPlaced: null, history: remember(s) })
 }
 
 /** Leave this clip without a place and go to the next one. */
 export function skipRank(s: RankState): RankState {
   if (s.index >= s.queue.length) return s
-  return settle(begin({ ...s, index: s.index + 1, skipped: s.skipped + 1, history: remember(s) }))
+  return settle(
+    begin({
+      ...s,
+      index: s.index + 1,
+      skipped: s.skipped + 1,
+      justPlaced: null,
+      history: remember(s)
+    })
+  )
 }
 
 export function canUndoRank(s: RankState): boolean {
@@ -183,4 +210,137 @@ export function questionsLeft(s: RankState): number {
     waiting.push(rating)
   }
   return total
+}
+
+// ------------------------------------------------------------------ the meter
+
+/** The clips the new clip can still be compared with: indexes in the comparable clips. */
+function possibleClips(s: RankState): number {
+  return s.index >= s.queue.length ? 0 : Math.max(0, s.hi - s.lo)
+}
+
+/**
+ * The order in which Not sure walks through the possible clips: the one it started from, then the
+ * one before it (better), the one after it, the second before, and so on. Never outside `lo` to
+ * `hi - 1`. After the last one it starts again.
+ */
+export function neighbourOrder(lo: number, hi: number, from: number): number[] {
+  if (from < lo || from >= hi) return []
+  const out = [from]
+  for (let d = 1; out.length < hi - lo; d++) {
+    if (from - d >= lo) out.push(from - d)
+    if (from + d < hi) out.push(from + d)
+  }
+  return out
+}
+
+/** Whether Not sure has another clip to compare with. */
+export function canNotSure(s: RankState): boolean {
+  return possibleClips(s) >= 2
+}
+
+/**
+ * Compare the new clip with a neighbour of the clip it is compared with now. Nothing is ruled out
+ * by this, only the answer to the next question does. Pressing again goes on to the next neighbour.
+ */
+export function notSure(s: RankState): RankState {
+  if (!canNotSure(s)) return s
+  const round = s.sure ?? { from: middle(s), at: 0 }
+  const walk = neighbourOrder(s.lo, s.hi, round.from)
+  if (walk.length < 2) return s
+  const at = (round.at + 1) % walk.length
+  return { ...s, pivot: walk[at], sure: { from: round.from, at }, history: remember(s) }
+}
+
+/** Whether this clip of the order can be picked to compare the new clip with. */
+export function canPick(s: RankState, key: string): boolean {
+  if (possibleClips(s) === 0) return false
+  const at = comparable(s).indexOf(key)
+  return at >= s.lo && at < s.hi
+}
+
+/** Compare the new clip with this clip instead of the one that was chosen. Refused when it is ruled out. */
+export function pickCompare(s: RankState, key: string): RankState {
+  if (!canPick(s, key)) return s
+  const at = comparable(s).indexOf(key)
+  if (at === middle(s)) return s
+  return { ...s, pivot: at, sure: null, history: remember(s) }
+}
+
+/** How a clip in the order stands in the search for the new clip. */
+export type MeterStatus = 'compare' | 'possible' | 'ruledOut' | 'ruledOutByStars' | 'missing'
+
+export interface MeterClip {
+  key: string
+  /** Its place in the order, from 1. */
+  number: number
+  status: MeterStatus
+  /** It got its place with the last answer. */
+  placed: boolean
+}
+
+export interface RankMeter {
+  clips: MeterClip[]
+  /**
+   * One more than there are clips: `gaps[i]` is true when the new clip can still land right before
+   * the clip at index `i` (or at the end for the last one).
+   */
+  gaps: boolean[]
+  /** The first and the last place (from 1) the new clip can still get in the whole order. */
+  firstPlace: number
+  lastPlace: number
+  /** About how many questions this clip still takes. */
+  questions: number
+  /** The index in `clips` of the clip the new clip is compared with, or -1. */
+  compare: number
+  /** The index in `clips` of the clip that got its place last, or -1. */
+  placed: number
+}
+
+/** About how many questions the current clip still takes. */
+export function questionsForClip(s: RankState): number {
+  if (s.index >= s.queue.length) return 0
+  return Math.ceil(Math.log2(Math.max(1, s.hi - s.lo + 1)))
+}
+
+/** What the rank meter shows for the clip that is being placed. */
+export function rankMeter(s: RankState): RankMeter {
+  const open = s.index < s.queue.length
+  const others = comparable(s)
+  const slot = new Map<string, number>(others.map((k, i) => [k, i]))
+  const match = open ? currentMatch(s) : null
+  // The places the star shortcut left in the beginning, to tell why a clip is ruled out.
+  const [lo0, hi0] = open
+    ? searchRange(others.map(s.ratingOf), s.ratingOf(s.queue[s.index]), s.useRatings)
+    : [0, 0]
+  const clips: MeterClip[] = s.order.map((key, i) => {
+    const at = slot.get(key)
+    let status: MeterStatus
+    if (at === undefined) status = 'missing'
+    else if (!open) status = 'ruledOut'
+    else if (key === match?.against) status = 'compare'
+    else if (at >= s.lo && at < s.hi) status = 'possible'
+    else status = at < lo0 || at >= hi0 ? 'ruledOutByStars' : 'ruledOut'
+    return { key, number: i + 1, status, placed: key === s.justPlaced }
+  })
+  // A place in the comparable clips is the spot right before that clip in the whole order.
+  const gaps = new Array<boolean>(s.order.length + 1).fill(false)
+  const spots: number[] = []
+  if (open) {
+    const where = new Map<string, number>(s.order.map((k, i) => [k, i]))
+    for (let p = s.lo; p <= s.hi; p++) {
+      const at = p < others.length ? (where.get(others[p]) ?? s.order.length) : s.order.length
+      gaps[at] = true
+      spots.push(at)
+    }
+  }
+  return {
+    clips,
+    gaps,
+    firstPlace: spots.length ? spots[0] + 1 : 0,
+    lastPlace: spots.length ? spots[spots.length - 1] + 1 : 0,
+    questions: questionsForClip(s),
+    compare: match ? s.order.indexOf(match.against) : -1,
+    placed: s.justPlaced ? s.order.indexOf(s.justPlaced) : -1
+  }
 }

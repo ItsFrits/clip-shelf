@@ -1,11 +1,16 @@
 import { Check, Film, Play, Star, Undo2, Volume2, VolumeX, X } from 'lucide-react'
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { effectiveKeymap, formatChord } from '@shared/keymap'
+import { playPart, withinPart } from '@shared/marks'
 import {
   answerRank,
+  canNotSure,
   canUndoRank,
   currentMatch,
+  notSure,
+  pickCompare,
   questionsLeft,
+  rankMeter,
   type RankState,
   setUseRatings,
   skipRank,
@@ -19,6 +24,7 @@ import { registerRankMode } from '../lib/hotkeys'
 import { Mixer } from '../lib/mixer'
 import { useApp, useSettings } from '../lib/store'
 import { KeyHint } from './KeyHint'
+import { RankMeterPanel } from './RankMeter'
 import { TagPills } from './TagPills'
 
 /** How far the keys jump back or forward in a video. */
@@ -35,7 +41,8 @@ const FOCUSABLE = 'button:not(:disabled), input, [href], [tabindex]:not([tabinde
 
 /**
  * One of the two clips: a looping video with all its audio tracks. It plays only after you click it,
- * each clip on its own, and has a bar to jump back and forth.
+ * each clip on its own, and has a bar to jump back and forth. With Only play marked part on it stays
+ * between the begin and end mark of the clip.
  */
 function RankClip({
   clipKey,
@@ -58,6 +65,22 @@ function RankClip({
   const mixerRef = useRef<Mixer | null>(null)
   const volume = useApp((s) => s.user.settings.masterVolume)
   const muted = useApp((s) => s.user.settings.masterMuted)
+  const marks = useApp((s) => s.user.clips[clipKey]?.marks)
+  const onlyPart = useApp((s) => s.user.settings.rankOnlyPart)
+  const marked = playPart(marks, duration)
+  const from = onlyPart ? marked?.from : undefined
+  const to = onlyPart ? marked?.to : undefined
+
+  /** The part the video stays in, or null when it plays whole. */
+  const stayIn = (): { from: number; to: number } | null =>
+    from === undefined || to === undefined ? null : { from, to }
+
+  // Brings the video into the part, when the clip is loaded and when the switch goes on.
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v || from === undefined || to === undefined) return
+    if (v.currentTime < from || v.currentTime > to) v.currentTime = from
+  }, [from, to])
 
   // The video with a mixer for its tracks, at the volumes the player uses for this clip.
   useEffect(() => {
@@ -114,6 +137,10 @@ function RankClip({
     const tick = (): void => {
       const v = videoRef.current
       if (v) {
+        // Only the marked part: back to its begin at its end, and never play from well before it.
+        if (from !== undefined && to !== undefined && !v.paused && !v.seeking) {
+          if (v.currentTime >= to - 0.01 || v.currentTime < from - 0.3) v.currentTime = from
+        }
         const pct = v.duration > 0 ? Math.min(100, (v.currentTime / v.duration) * 100) : 0
         if (fillRef.current) fillRef.current.style.width = `${pct}%`
         if (headRef.current) headRef.current.style.left = `${pct}%`
@@ -123,13 +150,20 @@ function RankClip({
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [])
+  }, [from, to])
 
   const toggle = (): void => {
     const v = videoRef.current
     if (!v) return
-    if (v.paused) void v.play().catch(() => undefined)
-    else v.pause()
+    if (!v.paused) {
+      v.pause()
+      return
+    }
+    // At the end of the marked part, playing starts it again.
+    const part = stayIn()
+    if (part && (v.currentTime >= part.to - 0.05 || v.currentTime < part.from - 0.05))
+      v.currentTime = part.from
+    void v.play().catch(() => undefined)
   }
 
   useImperativeHandle(controls, () => ({
@@ -137,7 +171,7 @@ function RankClip({
     jump: (dir) => {
       const v = videoRef.current
       if (!v || !v.duration) return
-      v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + dir * SEEK_STEP))
+      v.currentTime = withinPart(stayIn(), v.duration, v.currentTime + dir * SEEK_STEP)
     }
   }))
 
@@ -145,8 +179,12 @@ function RankClip({
     const v = videoRef.current
     if (!v || !v.duration) return
     const rect = e.currentTarget.getBoundingClientRect()
-    v.currentTime = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * v.duration
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+    v.currentTime = withinPart(stayIn(), v.duration, ratio * v.duration)
   }
+
+  /** A time as a place on the bar. */
+  const percent = (seconds: number): number => Math.min(100, (seconds / duration) * 100)
 
   return (
     <>
@@ -160,11 +198,16 @@ function RankClip({
           ref={videoRef}
           crossOrigin="anonymous"
           preload="auto"
-          loop
+          loop={to === undefined}
           playsInline
           poster={clip?.hasThumb ? `clip://thumb/${clipKey}` : undefined}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
+          onEnded={(e) => {
+            if (from === undefined) return
+            e.currentTarget.currentTime = from
+            void e.currentTarget.play().catch(() => undefined)
+          }}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
           onError={() => setFailed(true)}
         />
@@ -197,6 +240,31 @@ function RankClip({
           <div className="track">
             <div ref={fillRef} className="fill" />
           </div>
+          {marked && (
+            <div className="mk-layer" aria-hidden="true">
+              {onlyPart && (
+                // The rest of the bar is out of reach while only the marked part plays.
+                <>
+                  <div className="mk-dim" style={{ left: 0, width: `${percent(marked.from)}%` }} />
+                  <div className="mk-dim" style={{ left: `${percent(marked.to)}%`, right: 0 }} />
+                </>
+              )}
+              <div
+                className="mk-part"
+                style={{
+                  left: `${percent(marked.from)}%`,
+                  width: `${percent(marked.to) - percent(marked.from)}%`
+                }}
+              />
+              {/* The same brackets as in the player, only here they cannot be dragged. */}
+              {marks?.startMs !== undefined && (
+                <span className="mk-edge start" style={{ left: `${percent(marked.from)}%` }} />
+              )}
+              {marks?.endMs !== undefined && (
+                <span className="mk-edge end" style={{ left: `${percent(marked.to)}%` }} />
+              )}
+            </div>
+          )}
           <div ref={headRef} className="head" />
         </div>
         <span className="t muted rank-total">
@@ -326,6 +394,7 @@ export function ProjectRank({
         else if (id === 'rankRight') setState((s) => answerRank(s, 'right'))
         else if (id === 'rankEqual') setState((s) => answerRank(s, 'equal'))
         else if (id === 'rankSkip') setState(skipRank)
+        else if (id === 'rankNotSure') setState(notSure)
         else if (id === 'rankLeftBack') leftVideo.current?.jump(-1)
         else if (id === 'rankLeftPlay') leftVideo.current?.toggle()
         else if (id === 'rankLeftForward') leftVideo.current?.jump(1)
@@ -344,6 +413,8 @@ export function ProjectRank({
 
   const match = currentMatch(state)
   const left = questionsLeft(state)
+  const meter = useMemo(() => rankMeter(state), [state])
+  const sure = canNotSure(state)
 
   const side = (which: 'left' | 'right', key: string): React.JSX.Element => (
     <section
@@ -391,6 +462,23 @@ export function ProjectRank({
           </span>
         )}
         <span className="rank-space" />
+        <label
+          className="rank-ratings"
+          data-tip="A clip with a begin or end mark plays only that part, again and again. The player has its own switch."
+        >
+          Only play marked part
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.rankOnlyPart}
+            className={'switch' + (settings.rankOnlyPart ? ' on' : '')}
+            onClick={(e) => {
+              // After a mouse click the keys are free again, with the keyboard the focus stays.
+              if (e.detail > 0) e.currentTarget.blur()
+              updateSettings({ rankOnlyPart: !settings.rankOnlyPart })
+            }}
+          />
+        </label>
         <label
           className="rank-ratings"
           data-tip="Only compare a clip with clips around the same star rating. A clip without stars is compared with everything."
@@ -443,6 +531,12 @@ export function ProjectRank({
             {side('left', match.key)}
             {side('right', match.against)}
           </div>
+          <RankMeterPanel
+            meter={meter}
+            turn={state.index}
+            clips={clips}
+            onPick={(key) => setState((s) => pickCompare(s, key))}
+          />
           <div className="rank-foot">
             <button
               type="button"
@@ -453,6 +547,22 @@ export function ProjectRank({
               Equal
               {hint('rankEqual')}
             </button>
+            <span data-tip={sure ? undefined : 'No other clip to compare with here'}>
+              <button
+                type="button"
+                className="btn"
+                disabled={!sure}
+                data-tip={
+                  sure
+                    ? 'Compare with a neighbour of this clip instead. Nothing is ruled out until you answer.'
+                    : undefined
+                }
+                onClick={() => setState(notSure)}
+              >
+                Not sure
+                {hint('rankNotSure')}
+              </button>
+            </span>
             <button
               type="button"
               className="btn ghost"

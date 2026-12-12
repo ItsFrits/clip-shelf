@@ -76,6 +76,10 @@ function normalizeSettings(
   settings.presets = Array.isArray(r.presets)
     ? sanitizePresets(r.presets, tagIds, folderIds, Date.now())
     : defaultPresets(() => randomUUID())
+  if (!['thumbnails', 'stripes', 'off'].includes(settings.rankMeter))
+    settings.rankMeter = DEFAULT_SETTINGS.rankMeter
+  if (!['small', 'medium', 'large'].includes(settings.rankMeterSize))
+    settings.rankMeterSize = DEFAULT_SETTINGS.rankMeterSize
   if (!['ask', 'always', 'never'].includes(settings.mergeTagsInPresets))
     settings.mergeTagsInPresets = DEFAULT_SETTINGS.mergeTagsInPresets
   if (settings.activePresetId && !settings.presets.some((p) => p.id === settings.activePresetId))

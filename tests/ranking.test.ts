@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   answerRank,
+  canNotSure,
+  canPick,
   canUndoRank,
   currentMatch,
+  neighbourOrder,
+  notSure,
+  pickCompare,
+  questionsForClip,
   questionsLeft,
+  rankMeter,
   type RankAnswer,
   type RankInput,
   type RankState,
@@ -229,5 +236,258 @@ describe('ranking', () => {
     expect(questionsLeft(s)).toBe(3 + 4)
     s = answerRank(s, 'left')
     expect(questionsLeft(s)).toBe(2 + 4)
+  })
+})
+
+describe('pick a clip and Not sure', () => {
+  const big = (): RankState => start({ order: letters(9), queue: ['x', 'y'] })
+
+  it('compares with the picked clip and narrows the range around it', () => {
+    const s = pickCompare(big(), 'c1')
+    expect(currentMatch(s)).toEqual({ key: 'x', against: 'c1' })
+    const left = answerRank(s, 'left')
+    expect([left.lo, left.hi]).toEqual([0, 1])
+    const right = answerRank(s, 'right')
+    expect([right.lo, right.hi]).toEqual([2, 9])
+    const equal = answerRank(s, 'equal')
+    expect(equal.order.slice(0, 3)).toEqual(['c0', 'c1', 'x'])
+  })
+
+  it('goes back to the middle after an answer', () => {
+    const s = answerRank(pickCompare(big(), 'c1'), 'right')
+    expect(s.pivot).toBeNull()
+    expect(currentMatch(s)!.against).toBe('c5')
+  })
+
+  it('refuses a clip that is ruled out, not in the order or already compared', () => {
+    const s = answerRank(big(), 'left')
+    expect(canPick(s, 'c6')).toBe(false)
+    expect(pickCompare(s, 'c6')).toBe(s)
+    expect(pickCompare(s, 'nope')).toBe(s)
+    expect(canPick(s, 'c1')).toBe(true)
+    const now = currentMatch(s)!.against
+    expect(pickCompare(s, now)).toBe(s)
+  })
+
+  it('refuses a pick when there is no question', () => {
+    const s = start({ order: ['a'], queue: [] })
+    expect(canPick(s, 'a')).toBe(false)
+    expect(pickCompare(s, 'a')).toBe(s)
+  })
+
+  it('always ends in a valid place, whatever clip is picked', () => {
+    const order = letters(7)
+    const walk = (s: RankState, depth: number): void => {
+      if (!currentMatch(s)) {
+        expect(s.order.filter((k) => k !== 'x')).toEqual(order)
+        expect(depth).toBeLessThanOrEqual(order.length)
+        return
+      }
+      const keys = s.order.filter((k) => canPick(s, k))
+      for (const k of keys)
+        for (const a of ['left', 'right', 'equal'] as RankAnswer[])
+          walk(answerRank(pickCompare(s, k), a), depth + 1)
+    }
+    walk(start({ order, queue: ['x'] }), 0)
+  })
+
+  it('walks Not sure through the neighbours and never leaves the range', () => {
+    expect(neighbourOrder(0, 9, 4)).toEqual([4, 3, 5, 2, 6, 1, 7, 0, 8])
+    expect(neighbourOrder(2, 5, 2)).toEqual([2, 3, 4])
+    expect(neighbourOrder(2, 5, 7)).toEqual([])
+    let s = big()
+    const seen: string[] = []
+    for (let i = 0; i < 10; i++) {
+      s = notSure(s)
+      seen.push(currentMatch(s)!.against)
+    }
+    expect(seen).toEqual(['c3', 'c5', 'c2', 'c6', 'c1', 'c7', 'c0', 'c8', 'c4', 'c3'])
+  })
+
+  it('rules nothing out by itself', () => {
+    const s = notSure(big())
+    expect([s.lo, s.hi]).toEqual([0, 9])
+    expect(s.order).toEqual(big().order)
+  })
+
+  it('splits the range at the neighbour after the answer and starts over', () => {
+    const s = answerRank(notSure(big()), 'right')
+    expect([s.lo, s.hi]).toEqual([4, 9])
+    expect(s.sure).toBeNull()
+    expect(notSure(s).pivot).toBe(5)
+  })
+
+  it('starts Not sure from the clip that was picked', () => {
+    const s = notSure(pickCompare(big(), 'c6'))
+    expect(currentMatch(s)!.against).toBe('c5')
+  })
+
+  it('does nothing with one clip left, or without a question', () => {
+    const one = start({ order: ['a'], queue: ['x'] })
+    expect(canNotSure(one)).toBe(false)
+    expect(notSure(one)).toBe(one)
+    const done = start({ order: ['a', 'b'], queue: [] })
+    expect(canNotSure(done)).toBe(false)
+    expect(notSure(done)).toBe(done)
+    const two = start({ order: ['a', 'b'], queue: ['x'] })
+    expect(canNotSure(two)).toBe(true)
+    expect(canNotSure(answerRank(big(), 'left'))).toBe(true)
+  })
+
+  it('does not go outside the range after the range got smaller', () => {
+    let s = answerRank(big(), 'left')
+    s = answerRank(s, 'left')
+    for (let i = 0; i < 6; i++) {
+      s = notSure(s)
+      expect(canPick(s, currentMatch(s)!.against)).toBe(true)
+    }
+  })
+
+  it('undoes Not sure and a pick one press at a time', () => {
+    const first = big()
+    const second = notSure(first)
+    const third = notSure(second)
+    const fourth = pickCompare(third, 'c7')
+    expect(undoRank(fourth)).toEqual(third)
+    expect(undoRank(undoRank(fourth))).toEqual(second)
+    expect(undoRank(undoRank(undoRank(fourth)))).toEqual(first)
+    expect(currentMatch(undoRank(third))!.against).toBe('c3')
+  })
+
+  it('takes the pick back when the rating shortcut is switched', () => {
+    const ratings = { c0: 5, c1: 4, c2: 3, x: 3 }
+    const s = start({ order: ['c0', 'c1', 'c2'], queue: ['x'], ratings, useRatings: false })
+    const on = setUseRatings(pickCompare(s, 'c0'), true)
+    expect(on.pivot).toBeNull()
+  })
+
+  it('works with clips that are not in the library', () => {
+    const s = start({ order: ['g', 'a', 'b', 'c'], queue: ['x'], missing: ['g'] })
+    expect(canPick(s, 'g')).toBe(false)
+    const m = notSure(s)
+    expect(['a', 'b', 'c']).toContain(currentMatch(m)!.against)
+  })
+})
+
+describe('the rank meter', () => {
+  it('numbers the clips and marks the one that is compared', () => {
+    const s = start({ order: letters(5), queue: ['x'] })
+    const m = rankMeter(s)
+    expect(m.clips.map((c) => c.number)).toEqual([1, 2, 3, 4, 5])
+    expect(m.clips.map((c) => c.status)).toEqual([
+      'possible',
+      'possible',
+      'compare',
+      'possible',
+      'possible'
+    ])
+    expect(m.compare).toBe(2)
+    expect(m.gaps).toEqual([true, true, true, true, true, true])
+    expect([m.firstPlace, m.lastPlace, m.questions]).toEqual([1, 6, 3])
+  })
+
+  it('rules clips out and makes the gap smaller with every answer', () => {
+    let s = start({ order: letters(8), queue: ['x'] })
+    s = answerRank(s, 'right')
+    let m = rankMeter(s)
+    expect(m.clips.map((c) => c.status)).toEqual([
+      'ruledOut',
+      'ruledOut',
+      'ruledOut',
+      'ruledOut',
+      'ruledOut',
+      'possible',
+      'compare',
+      'possible'
+    ])
+    expect(m.gaps.map(Number)).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 1])
+    expect([m.firstPlace, m.lastPlace, m.questions]).toEqual([6, 9, 2])
+    s = answerRank(s, 'left')
+    m = rankMeter(s)
+    expect([m.firstPlace, m.lastPlace, m.questions]).toEqual([6, 7, 1])
+  })
+
+  it('tells clips ruled out by the star rating from the others', () => {
+    const ratings = { c0: 5, c1: 5, c2: 3, c3: 3, c4: 1, c5: 1, x: 3 }
+    const s = start({ order: letters(6), queue: ['x'], ratings })
+    const m = rankMeter(s)
+    expect(m.clips.map((c) => c.status)).toEqual([
+      'ruledOutByStars',
+      'ruledOutByStars',
+      'possible',
+      'compare',
+      'ruledOutByStars',
+      'ruledOutByStars'
+    ])
+    expect([m.firstPlace, m.lastPlace]).toEqual([3, 5])
+    const after = rankMeter(answerRank(s, 'left'))
+    expect(after.clips[3].status).toBe('ruledOut')
+    expect(after.clips[0].status).toBe('ruledOutByStars')
+    // Without the shortcut nothing is ruled out by stars.
+    const all = rankMeter(setUseRatings(s, false))
+    expect(all.clips.some((c) => c.status === 'ruledOutByStars')).toBe(false)
+  })
+
+  it('shows the clip that got its place, until the next answer', () => {
+    let s = start({ order: ['a', 'b', 'c'], queue: ['x', 'y'] })
+    expect(rankMeter(s).placed).toBe(-1)
+    s = answerRank(answerRank(s, 'right'), 'left')
+    // x went between b and c, and y is asked about now.
+    let m = rankMeter(s)
+    expect(s.order).toEqual(['a', 'b', 'x', 'c'])
+    expect(m.placed).toBe(2)
+    expect(m.clips[2].placed).toBe(true)
+    expect(m.clips.filter((c) => c.placed)).toHaveLength(1)
+    s = answerRank(s, 'left')
+    m = rankMeter(s)
+    expect(m.placed).toBe(-1)
+    // Undo brings the marker back too.
+    expect(rankMeter(undoRank(s)).placed).toBe(2)
+  })
+
+  it('shows a clip placed without a question', () => {
+    const s = start({ queue: ['a', 'b'] })
+    expect(currentMatch(s)).toEqual({ key: 'b', against: 'a' })
+    expect(rankMeter(s).placed).toBe(0)
+    const ratings = { five: 5, x: 5, y: 1 }
+    const t = answerRank(start({ order: ['five'], queue: ['x', 'y'], ratings }), 'left')
+    expect(currentMatch(t)).toBeNull()
+    expect(rankMeter(t).placed).toBe(2)
+  })
+
+  it('shows placing after equal', () => {
+    const s = answerRank(start({ order: letters(3), queue: ['x', 'y'] }), 'equal')
+    expect(s.order).toEqual(['c0', 'c1', 'x', 'c2'])
+    expect(rankMeter(s).placed).toBe(2)
+  })
+
+  it('marks clips that are not in the library and never ranks them as possible', () => {
+    const s = start({ order: ['g', 'a', 'b'], queue: ['x'], missing: ['g'] })
+    const m = rankMeter(s)
+    expect(m.clips[0].status).toBe('missing')
+    // The new clip can land before the first clip it can be compared with, or at the end.
+    expect(m.gaps[0]).toBe(false)
+    expect(m.gaps[1]).toBe(true)
+    expect(m.firstPlace).toBe(2)
+    expect(m.lastPlace).toBe(4)
+  })
+
+  it('follows a picked clip and Not sure', () => {
+    const s = pickCompare(start({ order: letters(9), queue: ['x'] }), 'c1')
+    expect(rankMeter(s).compare).toBe(1)
+    expect(rankMeter(notSure(s)).compare).toBe(0)
+  })
+
+  it('is empty when there is no question', () => {
+    const m = rankMeter(start({ order: letters(3), queue: [] }))
+    expect(m.compare).toBe(-1)
+    expect(m.gaps.some(Boolean)).toBe(false)
+    expect([m.firstPlace, m.lastPlace, m.questions]).toEqual([0, 0, 0])
+    expect(questionsForClip(start({ queue: ['a'] }))).toBe(0)
+  })
+
+  it('counts the questions of one clip', () => {
+    expect(questionsForClip(start({ order: letters(7), queue: ['x'] }))).toBe(3)
+    expect(questionsForClip(start({ order: letters(1), queue: ['x'] }))).toBe(1)
   })
 })

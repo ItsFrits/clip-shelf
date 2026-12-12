@@ -121,6 +121,12 @@ export const ACTIONS: ActionDef[] = [
   { id: 'rankRight', label: 'Right clip is better', scope: 'rank', defaults: ['ArrowRight'] },
   { id: 'rankEqual', label: 'Both are equal', scope: 'rank', defaults: ['ArrowDown'] },
   { id: 'rankSkip', label: 'Skip this clip', scope: 'rank', defaults: ['ArrowUp'] },
+  {
+    id: 'rankNotSure',
+    label: 'Not sure: compare with a neighbour of this clip',
+    scope: 'rank',
+    defaults: ['N']
+  },
   { id: 'rankLeftBack', label: 'Left video: 5 seconds back', scope: 'rank', defaults: ['Q'] },
   { id: 'rankLeftPlay', label: 'Left video: play or pause', scope: 'rank', defaults: ['W'] },
   { id: 'rankLeftForward', label: 'Left video: 5 seconds forward', scope: 'rank', defaults: ['E'] },
