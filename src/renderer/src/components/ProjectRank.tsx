@@ -256,6 +256,13 @@ function RankClip({
                   width: `${percent(marked.to) - percent(marked.from)}%`
                 }}
               />
+              {/* The same brackets as in the player, only here they cannot be dragged. */}
+              {marks?.startMs !== undefined && (
+                <span className="mk-edge start" style={{ left: `${percent(marked.from)}%` }} />
+              )}
+              {marks?.endMs !== undefined && (
+                <span className="mk-edge end" style={{ left: `${percent(marked.to)}%` }} />
+              )}
             </div>
           )}
           <div ref={headRef} className="head" />

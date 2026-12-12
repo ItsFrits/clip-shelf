@@ -1401,6 +1401,9 @@ textarea.field {
   border-radius: 0 3px 3px 0;
   translate: -2px 0;
 }
+.rank .mk-edge {
+  pointer-events: none;
+}
 /* The goal is a diamond, a highlight is a dot. */
 .mk-shape {
   flex: none;
